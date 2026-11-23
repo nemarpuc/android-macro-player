@@ -2,13 +2,14 @@
 
 All notable changes to android-macro-player are recorded here.
 
-## Unreleased
+## [0.1.3] - 2026-11-23
 
+- The project is now called android-macro-player: the repository, the CMake package and targets, the release archives (`android-macro-player-*`), the folder of the sources and the settings file (`android_macro_player_gui.ini`).
 - A second way to reach a phone: [libadbhid](https://github.com/nemarpuc/libadbhid) makes the uhid devices through the adb server (USB debugging) with a small agent, instead of AOA over USB. It is off until the *adb link* switch on the new UHID tab is on. The playback code is the same for both libraries (`Device` has a libaoahid and a libadbhid form), and a phone listed by both ways appears twice, once per way.
 - New **UHID** tab: for each device, the agent folder, the connect wait, the largest report, the phone's Linux HID parser limits, and for each HID its identity (name, bus, vendor, product, version, country, phys, uniq) and control rules (GET_REPORT and SET_REPORT answers). Changing a HID's identity or rules registers that HID again, like any other setting of it.
 - Touchscreen settings: *Contact size* (Touch Major / Minor of every contact) and *Own descriptor*, which writes the touchscreen's HID report descriptor in the app (a libaoahid or libadbhid Raw Spec) and can add keys as `PAGE:USAGE` usages. What the phone's kernel makes of them, as measured on one tablet, is in docs/GUI.md.
 - Needs libadbhid 0.1.1 (`find_package(adbhid 0.1.1)`); `make libadbhid` at the workspace root builds it with its agents.
-- The CI and release workflows do not fetch libadbhid yet.
+- The CI and release workflows fetch libadbhid v0.1.1 next to libaoahid and bundle its notices.
 
 ## [0.1.1] - 2026-11-10
 
