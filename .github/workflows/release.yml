@@ -174,7 +174,7 @@ jobs:
           GH_TOKEN: ${{ secrets.ADBHID_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          mkdir -p dependencies
+          mkdir -p dependencies-adbhid
           if [ "$ADBHID_TAG" = "latest" ]; then
             tag="$(gh release view --repo "$ADBHID_REPOSITORY" --json tagName --jq .tagName)"
             echo "resolved latest libadbhid release: $tag"
@@ -185,13 +185,13 @@ jobs:
                  --repo "$ADBHID_REPOSITORY" \
                  --pattern '${{ matrix.adbhid_asset }}' \
                  --pattern 'SHA256SUMS' \
-                 --dir dependencies; then
+                 --dir dependencies-adbhid; then
             echo "::error::Could not download '${{ matrix.adbhid_asset }}' from ${ADBHID_REPOSITORY}@${tag}."
             echo "::error::Check that the release exists and carries that asset. If the repository is private, add an ADBHID_TOKEN secret with read access."
             exit 1
           fi
 
-          cd dependencies
+          cd dependencies-adbhid
           # The release publishes SHA256SUMS; verifying it is what makes the
           # downloaded runtime trustworthy.
           if [ -f SHA256SUMS ]; then
