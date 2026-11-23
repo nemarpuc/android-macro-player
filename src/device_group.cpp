@@ -4,8 +4,6 @@
 #include "aoahid_player/timing.hpp"
 #include "aoahid_player/waits.hpp"
 
-#include <aoahid.hpp>
-
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -34,85 +32,18 @@ Profile profile_of(const EventPayload& payload) noexcept {
         payload);
 }
 
-namespace {
-
-// The pen and the digitizer take samples with the same fields (`Out` is the
-// one of the profile); `surface` is the one of the profile the sample is for.
-template <typename Out, typename Sample>
-Out stylus_sample(const Sample& value, const Space space, const Space surface) {
-    Out sample{};
-    sample.in_range = value.in_range ? 1U : 0U;
-    sample.tip = value.tip ? 1U : 0U;
-    sample.x = value.x;
-    sample.y = value.y;
-    if (space.width > 0 && space != surface) {
-        sample.x = scale_coordinate(sample.x, space.width, surface.width);
-        sample.y = scale_coordinate(sample.y, space.height, surface.height);
-    }
-    sample.pressure = value.pressure;
-    return sample;
-}
-
-// Applies one payload to one device, with its touch, pen, and digitizer
-// positions scaled from `space` onto the device's own surfaces. Every
-// mutation is in-memory only and the caller has already checked that the
-// profile is present.
-aoahid_result mutate(const Device& device, const EventPayload& payload, const Space space,
-                     const Space touch, const Space pen, const Space digitizer) {
-    return std::visit(
-        [&](const auto& value) -> aoahid_result {
-            using T = std::decay_t<decltype(value)>;
-            if constexpr (std::is_same_v<T, TouchEvent>) {
-                int32_t x = value.x;
-                int32_t y = value.y;
-                if (space.width > 0 && space != touch) {
-                    x = scale_coordinate(x, space.width, touch.width);
-                    y = scale_coordinate(y, space.height, touch.height);
-                }
-                return aoahid::touchscreen_contact(device.node(Profile::touch),
-                                                   static_cast<uint32_t>(value.finger_id),
-                                                   value.state, x, y, nullptr);
-            } else if constexpr (std::is_same_v<T, MouseMove>) {
-                return aoahid::mouse_move(device.node(Profile::mouse), value.dx, value.dy);
-            } else if constexpr (std::is_same_v<T, MouseButton>) {
-                // Both the CSV column and aoahid_mouse_button are one-based.
-                return aoahid::mouse_button(device.node(Profile::mouse), value.button, value.pressed);
-            } else if constexpr (std::is_same_v<T, KeyEvent>) {
-                return aoahid::keyboard_key(device.node(Profile::key), value.usage, value.down);
-            } else if constexpr (std::is_same_v<T, GamepadButton>) {
-                return aoahid::gamepad_button(device.node(Profile::gamepad), value.button, value.pressed);
-            } else if constexpr (std::is_same_v<T, GamepadAxis>) {
-                return aoahid::gamepad_axis(device.node(Profile::gamepad), value.axis_index, value.value);
-            } else if constexpr (std::is_same_v<T, GamepadDpad>) {
-                return aoahid::gamepad_dpad(device.node(Profile::gamepad), value.up, value.down, value.right, value.left);
-            } else if constexpr (std::is_same_v<T, MediaKey>) {
-                // Each Consumer usage has its own bit; a release of a usage
-                // that is not held changes nothing.
-                return aoahid::toggle_usage(device.node(Profile::toggle), value.usage, value.down);
-            } else if constexpr (std::is_same_v<T, PenSample>) {
-                const auto sample = stylus_sample<aoahid_pen_sample>(value, space, pen);
-                return aoahid::pen_update(device.node(Profile::pen), &sample);
-            } else {
-                const auto sample = stylus_sample<aoahid_digitizer_sample>(value, space, digitizer);
-                return aoahid::digitizer_update(device.node(Profile::digitizer), &sample);
-            }
-        },
-        payload);
-}
-
-} // namespace
-
 DeviceGroup::~DeviceGroup() { reset(); }
 
-void DeviceGroup::add_device(Device&& device, std::string key, const ProfileSetup& setup) {
+void DeviceGroup::add_device(std::unique_ptr<Device> device, std::string key,
+                             const ProfileSetup& setup) {
     auto slot = std::make_unique<Slot>();
-    slot->label = device.label();
+    slot->label = device->label();
     slot->key = std::move(key);
     slot->setup = setup;
     slot->battery_sent.fill(INT32_MIN);
     set_surfaces(*slot);
-    slot->adb_port.store(device.adb_port(), std::memory_order_relaxed);
-    slot->profiles.store(device.profile_mask(), std::memory_order_relaxed);
+    slot->adb_port.store(device->adb_port(), std::memory_order_relaxed);
+    slot->profiles.store(device->profile_mask(), std::memory_order_relaxed);
     slot->device = std::move(device);
     {
         const std::lock_guard lock(mutex_);
@@ -151,12 +82,12 @@ void DeviceGroup::reset() noexcept {
     // Closing drains and unregisters, which can block, so it runs without
     // the lock a UI thread may be waiting on in snapshot().
     for (const std::unique_ptr<Slot>& slot : closing)
-        slot->device.close();
+        slot->device->close();
 }
 
 void DeviceGroup::fail(Slot& slot, const aoahid_result result) {
     bump(slot.errors);
-    std::string detail = explain_error(result);
+    std::string detail = slot.device->explain(result);
     const bool was_active = slot.active.exchange(false, std::memory_order_relaxed);
     {
         const std::lock_guard lock(mutex_);
@@ -165,7 +96,7 @@ void DeviceGroup::fail(Slot& slot, const aoahid_result result) {
     if (!was_active)
         return;
     active_count_.fetch_sub(1, std::memory_order_relaxed);
-    slot.device.close();
+    slot.device->close();
     slot.adb_port.store(0U, std::memory_order_relaxed);
     slot.profiles.store(0U, std::memory_order_relaxed);
     refresh_mask();
@@ -194,9 +125,8 @@ aoahid_result DeviceGroup::broadcast(const Profile profile, Mutate&& mutate_one)
     // Refusals are counted only once the row is known not to be retried.
     Slot* refused[16];
     size_t refused_count = 0;
-    aoahid_result refusal = AOAHID_OK;
     for (const std::unique_ptr<Slot>& slot : slots_) {
-        if (!slot->active.load(std::memory_order_relaxed) || !slot->device.has(profile))
+        if (!slot->active.load(std::memory_order_relaxed) || !slot->device->has(profile))
             continue;
         present = true;
         const aoahid_result result = mutate_one(*slot);
@@ -222,7 +152,10 @@ aoahid_result DeviceGroup::broadcast(const Profile profile, Mutate&& mutate_one)
             // device is kept and skips the row.
             if (refused_count < std::size(refused))
                 refused[refused_count++] = slot.get();
-            refusal = result;
+            // Explained now: the next call on another device replaces the
+            // thread's last diagnostic.
+            if (rejection_detail_.empty() && refused_count != 0)
+                rejection_detail_ = refused[0]->label + ": " + slot->device->explain(result);
             continue;
         }
         fail(*slot, result);
@@ -231,8 +164,6 @@ aoahid_result DeviceGroup::broadcast(const Profile profile, Mutate&& mutate_one)
         bump(refused[index]->skipped);
     if (refused_count != 0) {
         ++rejected_rows_;
-        if (rejection_detail_.empty())
-            rejection_detail_ = refused[0]->label + ": " + explain_error(refusal);
     }
     if (applied) {
         dirty_mask_ |= profile_bit(profile);
@@ -245,19 +176,19 @@ aoahid_result DeviceGroup::broadcast(const Profile profile, Mutate&& mutate_one)
 
 aoahid_result DeviceGroup::apply(const EventPayload& payload, const Space space) {
     return broadcast(profile_of(payload), [&](const Slot& slot) {
-        return mutate(slot.device, payload, space, slot.touch, slot.pen, slot.digitizer);
+        return slot.device->apply(payload, space, slot.touch, slot.pen, slot.digitizer);
     });
 }
 
 aoahid_result DeviceGroup::scroll(const int32_t wheel) {
     return broadcast(Profile::mouse, [&](const Slot& slot) {
-        return aoahid::mouse_scroll(slot.device.node(Profile::mouse), wheel, 0);
+        return slot.device->scroll(wheel);
     });
 }
 
 aoahid_result DeviceGroup::toggle(const uint16_t usage, const uint8_t value) {
     return broadcast(Profile::toggle, [&](const Slot& slot) {
-        return aoahid::toggle_usage(slot.device.node(Profile::toggle), usage, value != 0);
+        return slot.device->toggle(usage, value != 0);
     });
 }
 
@@ -274,10 +205,10 @@ bool DeviceGroup::flush() {
         for (size_t profile = 0; profile < profile_count; ++profile) {
             if ((flushed & (uint32_t{1} << profile)) == 0U)
                 continue;
-            aoahid_node* node = slot->device.node(static_cast<Profile>(profile));
-            if (node == nullptr)
+            const Profile kind = static_cast<Profile>(profile);
+            if (!slot->device->has(kind))
                 continue;
-            const aoahid_result result = aoahid_node_submit(node, waits::send_ms);
+            const aoahid_result result = slot->device->submit(kind, waits::send_ms);
             if (result != AOAHID_OK) {
                 failure = result;
                 break;
@@ -295,12 +226,12 @@ bool DeviceGroup::flush() {
         for (size_t profile = 0; profile < profile_count; ++profile) {
             if ((flushed & (uint32_t{1} << profile)) == 0U)
                 continue;
-            aoahid_node* node = slot->device.node(static_cast<Profile>(profile));
-            if (node == nullptr)
+            const Profile kind = static_cast<Profile>(profile);
+            if (!slot->device->has(kind))
                 continue;
             // Drains the report queued above, including any continuation
             // fragment the profile still owes.
-            const aoahid_result result = aoahid_node_submit_blocking(node, drain_deadline_ms);
+            const aoahid_result result = slot->device->submit_blocking(kind, drain_deadline_ms);
             if (result != AOAHID_OK) {
                 failure = result;
                 break;
@@ -325,16 +256,10 @@ uint32_t open_profiles(Device& device, ProfileSetup& setup, std::string& error) 
         if (!profile_enabled(setup, profile) || device.has(profile))
             continue;
         std::string why;
-        aoahid_spec* spec = nullptr;
-        if (validate_profile(setup, profile, why) && build_spec(profile, setup, spec, why)) {
-            const aoahid_result result = device.open_node(profile, spec);
-            aoahid_spec_release(spec);
-            if (result == AOAHID_OK) {
-                opened |= profile_bit(profile);
-                continue;
-            }
-            why = "Could not register the " + describe_profiles(profile_bit(profile)) + " on " +
-                  device.label() + ". " + explain_error(result);
+        if (validate_profile(setup, profile, why) &&
+            device.open_node(profile, setup, why) == AOAHID_OK) {
+            opened |= profile_bit(profile);
+            continue;
         }
         set_profile_enabled(setup, profile, false);
         if (!error.empty())
@@ -363,32 +288,32 @@ uint32_t DeviceGroup::reconfigure(const size_t index, ProfileSetup wanted, std::
     for (size_t profile = 0; profile < profile_count; ++profile) {
         const Profile kind = static_cast<Profile>(profile);
         if (profile_enabled(wanted, kind) &&
-            !(slot.device.has(kind) && same_node(slot.setup, wanted, kind)) &&
+            !(slot.device->has(kind) && same_node(slot.setup, wanted, kind)) &&
             !validate_profile(wanted, kind, error))
             return 0U;
     }
     for (size_t profile = 0; profile < profile_count; ++profile) {
         const Profile kind = static_cast<Profile>(profile);
-        if (!slot.device.has(kind) ||
+        if (!slot.device->has(kind) ||
             (profile_enabled(wanted, kind) && same_node(slot.setup, wanted, kind)))
             continue;
         slot.battery_sent[profile] = INT32_MIN;
-        const aoahid_result closed = slot.device.close_node(kind);
+        const aoahid_result closed = slot.device->close_node(kind);
         if (closed != AOAHID_OK) {
             // The Node is still registered in a state nobody knows.
             fail(slot, closed);
             error = slot.label + " was dropped: its " + describe_profiles(profile_bit(kind)) +
-                    " could not be unregistered. " + explain_error(closed);
+                    " could not be unregistered. " + slot.device->explain(closed);
             return 0U;
         }
     }
-    const uint32_t opened = open_profiles(slot.device, wanted, error);
+    const uint32_t opened = open_profiles(*slot.device, wanted, error);
     {
         const std::lock_guard lock(mutex_);
         slot.setup = wanted;
     }
     set_surfaces(slot);
-    slot.profiles.store(slot.device.profile_mask(), std::memory_order_relaxed);
+    slot.profiles.store(slot.device->profile_mask(), std::memory_order_relaxed);
     refresh_mask();
     return opened;
 }
@@ -401,15 +326,14 @@ void DeviceGroup::send_battery_levels(const size_t index) {
             continue;
         for (size_t profile = 0; profile < profile_count; ++profile) {
             const Profile kind = static_cast<Profile>(profile);
-            aoahid_node* node = slot.device.node(kind);
             const BatterySetup& battery = battery_of(slot.setup, kind);
-            if (node == nullptr || !battery.enabled || slot.battery_sent[profile] == battery.level)
+            if (!slot.device->has(kind) || !battery.enabled || slot.battery_sent[profile] == battery.level)
                 continue;
-            aoahid_result result = aoahid_battery_update(node, battery.level);
+            aoahid_result result = slot.device->battery_update(kind, battery.level);
             // Android may still be registering a HID that was just opened; a
             // refused report stays pending in the Node, so it is sent again.
             for (int attempt = 0; result == AOAHID_OK; ++attempt) {
-                result = aoahid_node_submit_blocking(node, drain_deadline_ms);
+                result = slot.device->submit_blocking(kind, drain_deadline_ms);
                 if (result != AOAHID_ERR_STALL || attempt == 19)
                     break;
                 Timing::sleep_ms(10);
@@ -441,6 +365,7 @@ std::vector<DeviceStatus> DeviceGroup::snapshot() const {
         status.active = slot->active.load(std::memory_order_relaxed);
         status.last_error = slot->last_error;
         status.adb_port = slot->adb_port.load(std::memory_order_relaxed);
+        status.link = slot->device->link();
         list.push_back(std::move(status));
     }
     return list;
@@ -450,8 +375,8 @@ int DeviceGroup::start_adb_bridge(const size_t index, const uint16_t port) {
     if (index >= slots_.size() || !slots_[index]->active.load(std::memory_order_relaxed))
         return -1;
     Slot& slot = *slots_[index];
-    const int result = slot.device.start_adb_bridge(port);
-    slot.adb_port.store(slot.device.adb_port(), std::memory_order_relaxed);
+    const int result = slot.device->start_adb_bridge(port);
+    slot.adb_port.store(slot.device->adb_port(), std::memory_order_relaxed);
     return result;
 }
 
@@ -459,7 +384,7 @@ void DeviceGroup::stop_adb_bridge(const size_t index) noexcept {
     if (index >= slots_.size())
         return;
     Slot& slot = *slots_[index];
-    slot.device.stop_adb_bridge();
+    slot.device->stop_adb_bridge();
     slot.adb_port.store(0U, std::memory_order_relaxed);
 }
 

@@ -107,6 +107,7 @@ add_executable(aoahid_player_gui WIN32
   app_playlist.cpp
   app_recorder.cpp
   app_settings.cpp
+  app_uhid.cpp
   app_shell.cpp
   activity_log.cpp
   backdrop.cpp
@@ -116,6 +117,7 @@ add_executable(aoahid_player_gui WIN32
   live_image.cpp
   playlist.cpp
   settings.cpp
+  uhid_settings.cpp
   theme.cpp
   widgets.cpp
   "${font_cpp}"

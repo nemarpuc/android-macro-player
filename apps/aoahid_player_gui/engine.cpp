@@ -89,6 +89,12 @@ bool Engine::push_from(const Phase expected, Command command, const Phase optimi
     return true;
 }
 
+void Engine::set_adb_link(const bool enabled, std::string host, const uint16_t port) {
+    const std::lock_guard lock(mutex_);
+    adb_link_ = enabled;
+    adb_server_ = {std::move(host), port};
+}
+
 void Engine::refresh() {
     push_from(Phase::idle, Command{Command::Kind::refresh, {}, {}, {}, {}, {}, 0, {}, 0},
               Phase::refreshing);
@@ -743,6 +749,11 @@ void Engine::execute(Command& command) {
     switch (command.kind) {
     case Command::Kind::refresh: {
         std::vector<aoap::DeviceEntry> found;
+        {
+            const std::lock_guard lock(mutex_);
+            session_.set_adb_enabled(adb_link_);
+            session_.set_adb_server(adb_server_);
+        }
         const bool ok = session_.refresh(found, error);
         const size_t count = found.size();
         {
@@ -754,7 +765,7 @@ void Engine::execute(Command& command) {
             note(aoap::Severity::error, error);
         else if (count == 0)
             note(aoap::Severity::warning,
-                 "No AOA-capable device found. Use a data cable, set the phone's USB mode to "
+                 "No device found. For USB (AOA) use a data cable, set the phone's USB mode to "
 #ifdef _WIN32
                  "something other than \"Charge only\", and give the phone a driver libusb "
                  "can open, such as WinUSB (see Troubleshooting in README.md).");

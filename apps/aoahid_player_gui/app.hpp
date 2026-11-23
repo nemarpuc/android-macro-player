@@ -108,7 +108,7 @@ class App {
   private:
     // The app always opens on the Devices tab, since it starts with nothing
     // connected.
-    enum class Tab : uint8_t { devices, live, player, recorder, adb, settings };
+    enum class Tab : uint8_t { devices, live, player, recorder, adb, uhid, settings };
     // What the Player tab plays: the one loaded script, or a playlist.
     enum class PlayerMode : int { script = 0, playlist = 1 };
     // The Player tab actions whose key can be remapped; the value indexes
@@ -232,6 +232,13 @@ class App {
     void draw_gamepad_settings(DeviceConfig& config);
     void draw_stylus_settings(DeviceConfig& config);
     void draw_toggle_settings();
+    // The UHID tab: what libadbhid may choose about the uhid devices of each
+    // device (identity, control rules, agent), apart from the Devices tab's
+    // profile settings.
+    void draw_uhid();
+    void draw_uhid_device(DeviceConfig& config, bool locked);
+    void draw_uhid_profile(DeviceConfig& config, aoap::Profile profile, bool locked);
+    void draw_uhid_rules(aoap::UhidProfile& profile, const std::string& scope, bool& changed);
     void draw_battery_settings(BatteryConfig& battery);
     // The local HTTP control API's on/off toggle and port; see
     // control_api.hpp.
@@ -426,6 +433,10 @@ class App {
     // whenever draw_control_api_card() changes it.
     bool api_enabled_{};
     int api_port_{default_api_port};
+    // The adb link (see Settings::adb_link).
+    bool adb_link_{};
+    std::string adb_host_{"127.0.0.1"};
+    int adb_server_port_{5037};
     // ADB Bridge port per device key (DeviceEntry::key), saved between runs.
     std::map<std::string, int> adb_ports_;
     std::vector<BridgeRow> bridge_rows_;
@@ -519,6 +530,12 @@ class App {
     bool sizes_checked_{};
     // Which profile rows have their settings unfolded (same order as the card).
     bool profile_open_[aoap::profile_count]{};
+    // The UHID tab: the row of devices_ it shows (SIZE_MAX the default), the
+    // HIDs folded open, and the hex text of each Answer rule being edited.
+    size_t uhid_row_{SIZE_MAX};
+    bool uhid_open_[aoap::profile_count]{};
+    bool uhid_linux_open_{};
+    std::map<std::string, std::string> uhid_hex_;
 
     // Scripts.
     std::vector<ScriptFile> scripts_;

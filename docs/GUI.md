@@ -19,7 +19,35 @@ shows whether the server is running, stopped, not found, or not yet known,
 and each change is logged.
 
 The icons on the left switch between the tabs: Devices, Live, Player,
-Recorder, ADB, and Settings. The app opens on Devices.
+Recorder, ADB, UHID, and Settings. The app opens on Devices.
+
+**UHID tab**
+
+A phone can be reached two ways: AOA over USB (libaoahid), or the adb server
+(libadbhid), where a small agent program on the phone makes one uhid device per
+HID. The *adb link* switch at the top lists the phones the adb server lists, in
+the Devices tab, next to the AOA ones; a phone found both ways appears twice,
+and each entry connects the way it names. While the switch is on the adb server
+is left running (off, it is stopped at start and before Connect, as before);
+the host and port say where it listens. The switch is saved in the settings
+file (`adb.link`).
+
+The rest of the tab is for the adb way (AOA registers a HID by its descriptor
+alone, so there is nothing to choose). Pick *Default* or a device; the
+settings are kept per device like the Devices tab's:
+
+- *Agent and limits*: the folder the agent is put in on the phone, the wait for
+  each step of connecting, the largest report, whether each report is decoded
+  again before sending, and the phone's Linux HID parser limits. They are read
+  at Connect.
+- *HIDs*: for each of the seven HIDs its uhid identity — name, bus (3 USB and 5
+  Bluetooth make Android treat the device as external, any other bus as built
+  in), vendor, product, version, country, phys, uniq — and its control rules:
+  how the phone's GET_REPORT and SET_REPORT requests are answered (answer with
+  bytes, accept, ask the program, or refuse; matching a report type and a Report
+  ID or any). The first matching rule decides, and a request no rule matches is
+  refused. The player has no program that answers an asked request, so an *ask* rule ends with its late action after the wait. A changed identity or rule registers that HID again when applied,
+  and leaves the others alone.
 
 **Devices tab**
 
@@ -45,6 +73,31 @@ Recorder, ADB, and Settings. The app opens on Devices.
    default, the maximum) is how many simultaneous fingers the touchscreen
    declares; the Live tab always uses the last one for its own pointer (see
    *Live tab*, below), so a script gets one fewer than this to itself.
+   *Contact size max* (0 = off) adds Touch Major and Touch Minor (the HID Width and
+   Height of each contact) with that largest value, and *Contact size* is the
+   value every touch sends. A phone's own panel declares 255.
+   *Own descriptor* writes the touchscreen's report descriptor in this app
+   (`raw_touch.hpp`) instead of using the library's touchscreen profile; the
+   report is still the same touch report, so scripts, the Live tab and the other
+   HIDs are not affected. It also takes *Extra usages*, one bit each as
+   `PAGE:USAGE` in hex, which the phone's Linux driver turns into input keys
+   (never pressed: they are only declared). What an Android phone's kernel makes
+   of them, from the Linux sources of `hid-multitouch.c` and `hid-input.c` and a
+   check on one phone:
+   - In the *Own report* form (the default) the usages are a second report. The
+     keys appear (System Sleep `01:82` is `KEY_SLEEP`, Wake Up `01:83` is
+     `KEY_WAKEUP`, Button n is `BTN_MISC + n - 1`), and the touch input device
+     keeps `INPUT_PROP_DIRECT` and the `TOUCHSCREEN` source, but the phone shows
+     the second report as a second input device of the same name.
+   - With *Own report* off the usages are part of the touch report. Only Buttons
+     appear, as `BTN_MOUSE + n - 1`, and `hid-multitouch` then takes the panel for
+     a touchpad: `INPUT_PROP_POINTER`, the `BTN_TOOL_*` keys, and the source
+     becomes `TOUCHPAD` (no `TOUCHSCREEN`). System Control and Consumer usages in
+     the touch report are dropped.
+   - Width and Height always add `ABS_MT_ORIENTATION` (0 to 1), a panel that has
+     Touch Major / Minor without it cannot be made through `hid-multitouch`.
+   - The keys cannot be put on the same input device as the touch, so the touch
+     device made here has the `TOUCHSCREEN` source and no `KEYBOARD` one.
 3. *Connect* (below the list, available once a ticked device has at least one
    HID on) starts the AOA handshake on the ticked devices right away, each
    with its own settings —

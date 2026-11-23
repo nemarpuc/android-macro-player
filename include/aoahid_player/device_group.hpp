@@ -30,13 +30,14 @@ struct DeviceStatus {
     bool active{};
     std::string last_error;
     uint16_t adb_port{}; // the ADB Bridge's port, 0 when it was not started
+    Link link{Link::aoa}; // the library that reaches this device
     uint32_t profiles{}; // the profiles it has a Node for now
     ProfileSetup setup;  // what those Nodes were opened with
 };
 
 // Holds every connected Device and sends one script event to each device
 // that has a Node for it. Per device:
-//   1. mutate in-memory state (aoahid_touchscreen_contact / aoahid_keyboard_key / ... - cheap)
+//   1. mutate in-memory state (touchscreen_contact / keyboard_key / ... - cheap)
 //   2. submit (non-blocking)
 // Every device is submitted before any completion is awaited, so the total
 // wait is bounded by the slowest device rather than the sum of all of them.
@@ -63,7 +64,7 @@ class DeviceGroup {
     DeviceGroup& operator=(DeviceGroup&&) = delete;
 
     // `setup` is what `device` was opened with (see open_profiles()).
-    void add_device(Device&& device, std::string key, const ProfileSetup& setup);
+    void add_device(std::unique_ptr<Device> device, std::string key, const ProfileSetup& setup);
 
     // Closes and forgets every device.
     void reset() noexcept;
@@ -132,7 +133,7 @@ class DeviceGroup {
 
   private:
     struct Slot {
-        Device device;
+        std::unique_ptr<Device> device;
         std::string label;
         std::string key;
         ProfileSetup setup; // what is registered now; guarded by mutex_

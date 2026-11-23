@@ -45,9 +45,17 @@ TEST_CASE("the bridge does not start without an open device") {
     CHECK(proxy == nullptr);
     aoahid_adb_proxy_stop(nullptr, 1000U); // ignored
 
-    aoap::Device device;
-    CHECK(device.start_adb_bridge(6555) == AOAHID_ADB_PROXY_ERR_ARGUMENT);
-    CHECK(device.adb_port() == 0U);
-    device.close();
-    CHECK(device.adb_port() == 0U);
+}
+
+TEST_CASE("a device is not opened without a context or a phone") {
+    // Both ways to reach a phone refuse before any call to the library.
+    aoap::Context aoa;
+    aoahid_result result = AOAHID_OK;
+    CHECK(aoap::open_aoa_device(aoa, nullptr, result) == nullptr);
+    CHECK(result == AOAHID_ERR_PARAM);
+
+    aoap::AdbContext adb;
+    result = AOAHID_OK;
+    CHECK(aoap::open_adb_device(adb, nullptr, aoap::UhidDevice{}, result) == nullptr);
+    CHECK(result == AOAHID_ERR_PARAM);
 }

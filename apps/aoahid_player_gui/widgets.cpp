@@ -494,6 +494,18 @@ void draw_icon(ImDrawList* list, const Icon icon, const ImVec2 c, const float s,
         }
         break;
     }
+    case Icon::chip: {
+        const float h = s * 0.24f;
+        list->AddRect(ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h), color, s * 0.04f, t);
+        for (int pin = -1; pin <= 1; ++pin) {
+            const float o = static_cast<float>(pin) * h * 0.55f;
+            list->AddLine(ImVec2(c.x + o, c.y - h), ImVec2(c.x + o, c.y - h - s * 0.12f), color, t);
+            list->AddLine(ImVec2(c.x + o, c.y + h), ImVec2(c.x + o, c.y + h + s * 0.12f), color, t);
+            list->AddLine(ImVec2(c.x - h, c.y + o), ImVec2(c.x - h - s * 0.12f, c.y + o), color, t);
+            list->AddLine(ImVec2(c.x + h, c.y + o), ImVec2(c.x + h + s * 0.12f, c.y + o), color, t);
+        }
+        break;
+    }
     case Icon::terminal: {
         const float w = s * 0.34f;
         const float h = s * 0.18f;

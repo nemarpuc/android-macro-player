@@ -30,6 +30,9 @@ option(AOAHID_PLAYER_BUNDLE_RUNTIME
 # the AOA version is not checked at open, so Session::refresh lists only
 # devices whose discovered protocol_version is 2 or later.
 find_package(aoahid 0.2.3 CONFIG REQUIRED)
+# libadbhid: the second way to reach a phone (a uhid device made through the adb
+# server by a small agent). 0.1.1 has the control rules the uhid tab sets.
+find_package(adbhid 0.1.1 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
 # Every executable lands in one folder next to csv/, in the build tree

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "settings.hpp"
+#include "uhid_settings.hpp"
 
 #include "aoahid_player/paths.hpp"
 #include "aoahid_player/player.hpp"
@@ -169,7 +170,7 @@ bool read_battery_key(const std::string& key, const std::string& value, DeviceCo
 }
 
 void read_device_key(const std::string& key, const std::string& value, DeviceConfig& config) {
-    if (read_battery_key(key, value, config))
+    if (read_battery_key(key, value, config) || read_uhid_key(key, value, config.uhid))
         return;
     if (key == "touch")
         read_bool(value, config.use_touch);
@@ -179,6 +180,16 @@ void read_device_key(const std::string& key, const std::string& value, DeviceCon
         read_int(value, 1, INT32_MAX, config.touch_height);
     else if (key == "touch.contacts")
         read_int(value, 1, 16, config.touch_contacts);
+    else if (key == "touch.size_max")
+        read_int(value, 0, 65535, config.touch_size_max);
+    else if (key == "touch.size_value")
+        read_int(value, 0, 65535, config.touch_size_value);
+    else if (key == "touch.raw")
+        read_bool(value, config.touch_raw);
+    else if (key == "touch.raw_report")
+        read_bool(value, config.touch_raw_report);
+    else if (key == "touch.raw_usages")
+        config.touch_raw_usages = value;
     else if (key == "touch.size_typed")
         read_bool(value, config.touch_size_typed);
     else if (key == "mouse")
@@ -270,6 +281,13 @@ void read_lines(std::istream& file, Settings& settings) {
             if (port != 0)
                 settings.adb_ports[key.substr(16)] = port;
         }
+        else if (key == "adb.link")
+            read_bool(value, settings.adb_link);
+        else if (key == "adb.host") {
+            if (!value.empty() && value.find_first_of(" \t") == std::string::npos)
+                settings.adb_host = value;
+        } else if (key == "adb.server_port")
+            read_int(value, 1, 65535, settings.adb_server_port);
         else if (key == "api.enabled")
             read_bool(value, settings.api_enabled);
         else if (key == "api.port")
@@ -487,6 +505,9 @@ bool save_settings(const std::filesystem::path& path, const Settings& settings,
     for (const auto& [device, port] : settings.adb_ports)
         if (!one_line(device).empty())
             out << "adb_bridge.port." << device << " = " << port << '\n';
+    out << "adb.link = " << (settings.adb_link ? 1 : 0) << '\n';
+    out << "adb.host = " << one_line(settings.adb_host) << '\n';
+    out << "adb.server_port = " << settings.adb_server_port << '\n';
     out << "api.enabled = " << (settings.api_enabled ? 1 : 0) << '\n';
     out << "api.port = " << settings.api_port << '\n';
     out << "live.release_key = " << settings.live_release_key << '\n';
@@ -525,6 +546,11 @@ bool save_settings(const std::filesystem::path& path, const Settings& settings,
         out << "touch.width = " << config.touch_width << '\n';
         out << "touch.height = " << config.touch_height << '\n';
         out << "touch.contacts = " << config.touch_contacts << '\n';
+        out << "touch.size_max = " << config.touch_size_max << '\n';
+        out << "touch.size_value = " << config.touch_size_value << '\n';
+        out << "touch.raw = " << (config.touch_raw ? 1 : 0) << '\n';
+        out << "touch.raw_report = " << (config.touch_raw_report ? 1 : 0) << '\n';
+        out << "touch.raw_usages = " << config.touch_raw_usages << '\n';
         out << "touch.size_typed = " << (config.touch_size_typed ? 1 : 0) << '\n';
         out << "mouse = " << (config.use_mouse ? 1 : 0) << '\n';
         out << "mouse.buttons = " << config.mouse_buttons << '\n';
@@ -549,6 +575,7 @@ bool save_settings(const std::filesystem::path& path, const Settings& settings,
             out << hid_keys[index] << ".battery.max = " << battery.maximum << '\n';
             out << hid_keys[index] << ".battery.level = " << battery.level << '\n';
         }
+        write_uhid(out, config.uhid);
     };
     // The sections come last: every line after one belongs to it.
     write_device("default", settings.device_default);

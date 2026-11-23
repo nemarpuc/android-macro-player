@@ -143,6 +143,7 @@ void App::draw_nav_rail() {
         {"Player", ui::Icon::play, Tab::player},
         {"Recorder", ui::Icon::record, Tab::recorder},
         {"ADB", ui::Icon::terminal, Tab::adb},
+        {"UHID", ui::Icon::chip, Tab::uhid},
         {"Settings", ui::Icon::gear, Tab::settings},
     };
     const float diameter = px(40);

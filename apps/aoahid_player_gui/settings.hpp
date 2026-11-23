@@ -5,6 +5,7 @@
 #include <aoahid.h>
 
 #include "aoahid_player/device.hpp"
+#include "aoahid_player/uhid_setup.hpp"
 
 #include <filesystem>
 #include <map>
@@ -39,6 +40,11 @@ struct DeviceConfig {
     // 16 by default (the maximum) so the Live tab's reserved top slot (see
     // App::live_finger()) is always available alongside whatever a script uses.
     int touch_contacts{16};
+    int touch_size_max{0};   // contact size (Touch Major/Minor) maximum; 0 = not declared
+    int touch_size_value{0}; // contact size sent with each touch
+    bool touch_raw{};        // write the touch descriptor ourselves (raw_touch.hpp)
+    bool touch_raw_report{true}; // its extra usages in a report of their own
+    std::string touch_raw_usages; // extra "PAGE:USAGE" bits of that descriptor
     // The resolution was typed in; the startup adb read leaves it alone.
     bool touch_size_typed{};
     bool use_mouse{true};
@@ -57,6 +63,9 @@ struct DeviceConfig {
     bool use_toggle{};
     // One per HID, indexed by aoap::Profile.
     std::array<BatteryConfig, aoap::profile_count> battery{};
+    // What libadbhid may choose about the uhid devices (the UHID tab); read
+    // only for a device connected through adb.
+    aoap::UhidSetup uhid;
 
     bool operator==(const DeviceConfig&) const = default;
 };
@@ -74,6 +83,13 @@ struct Settings {
 
     // The ADB tab's bridge port per device key (aoap::DeviceEntry::key).
     std::map<std::string, int> adb_ports;
+    // The adb link (libadbhid): list the phones the adb server lists too, and
+    // reach them through it. Off keeps the program as it was: the adb server is
+    // stopped at start and before each Connect, so it never holds a phone's USB
+    // interfaces from the AOA handshake. On, the server is left running.
+    bool adb_link{};
+    std::string adb_host{"127.0.0.1"};
+    int adb_server_port{5037};
     // The local HTTP control API (see control_api.hpp). Off by default;
     // binds 127.0.0.1 only.
     bool api_enabled{};

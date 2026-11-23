@@ -30,6 +30,7 @@ enum class Icon {
     list,    // three lines, for "Playlist"
     gear,    // a toothed wheel, for "Settings"
     terminal, // ">_", for "ADB"
+    chip,     // a square with pins, for "UHID"
     play_pause,     // play triangle beside pause bars
     prev,           // |<  previous track
     next,           // >|  next track

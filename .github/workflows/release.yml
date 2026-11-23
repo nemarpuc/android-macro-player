@@ -29,6 +29,8 @@ env:
   # change what the released binaries link against.
   AOAHID_REPOSITORY: nemarpuc/libaoahid
   AOAHID_TAG: v0.2.3
+  ADBHID_REPOSITORY: nemarpuc/libadbhid
+  ADBHID_TAG: v0.1.1
 
 jobs:
   build:
@@ -44,12 +46,14 @@ jobs:
             platform: linux
             arch: x86_64
             aoahid_asset: libaoahid-*-linux-x86_64-ubuntu22.04.tar.gz
+            adbhid_asset: libadbhid-*-linux-x86_64-ubuntu22.04.tar.gz
           - os: ubuntu-22.04-arm
             preset: linux-release
             archive_ext: tar.gz
             platform: linux
             arch: aarch64
             aoahid_asset: libaoahid-*-linux-aarch64-ubuntu22.04.tar.gz
+            adbhid_asset: libadbhid-*-linux-aarch64-ubuntu22.04.tar.gz
           # Pinned, not windows-latest: CMakePresets.json fixes the generator
           # to "Visual Studio 17 2022", so the runner image must still ship it.
           - os: windows-2022
@@ -59,6 +63,7 @@ jobs:
             arch: x86_64
             pe_machine: "8664"
             aoahid_asset: libaoahid-*-windows-x86_64.zip
+            adbhid_asset: libadbhid-*-windows-x86_64.zip
           # Cross-built on the x64 runner, so its programs are not run; the
           # machine type check in Package stands in for the smoke test.
           - os: windows-2022
@@ -69,6 +74,7 @@ jobs:
             pe_machine: aa64
             cross: true
             aoahid_asset: libaoahid-*-windows-arm64.zip
+            adbhid_asset: libadbhid-*-windows-arm64.zip
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -160,9 +166,73 @@ jobs:
           echo "AOAHID_PREFIX=$prefix" >> "$GITHUB_ENV"
           echo "using libaoahid from $prefix"
 
+      - name: Download libadbhid release asset
+        shell: bash
+        env:
+          # A fine-grained PAT with read access is only needed when the
+          # dependency repository is private; the job token covers public ones.
+          GH_TOKEN: ${{ secrets.ADBHID_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dependencies
+          if [ "$ADBHID_TAG" = "latest" ]; then
+            tag="$(gh release view --repo "$ADBHID_REPOSITORY" --json tagName --jq .tagName)"
+            echo "resolved latest libadbhid release: $tag"
+          else
+            tag="$ADBHID_TAG"
+          fi
+          if ! gh release download "$tag" \
+                 --repo "$ADBHID_REPOSITORY" \
+                 --pattern '${{ matrix.adbhid_asset }}' \
+                 --pattern 'SHA256SUMS' \
+                 --dir dependencies; then
+            echo "::error::Could not download '${{ matrix.adbhid_asset }}' from ${ADBHID_REPOSITORY}@${tag}."
+            echo "::error::Check that the release exists and carries that asset. If the repository is private, add an ADBHID_TOKEN secret with read access."
+            exit 1
+          fi
+
+          cd dependencies
+          # The release publishes SHA256SUMS; verifying it is what makes the
+          # downloaded runtime trustworthy.
+          if [ -f SHA256SUMS ]; then
+            grep -F "$(ls ${{ matrix.adbhid_asset }})" SHA256SUMS | sha256sum -c -
+          else
+            echo "::error::SHA256SUMS is missing from the libadbhid release."
+            exit 1
+          fi
+          shopt -s nullglob
+          archives=(${{ matrix.adbhid_asset }})
+          shopt -u nullglob
+          if [ "${#archives[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one matching asset, found ${#archives[@]}."
+            exit 1
+          fi
+          if [ "${{ matrix.platform }}" = "linux" ]; then
+            tar -xzf "${archives[0]}"
+          else
+            unzip -q "${archives[0]}"
+          fi
+
+          # The archive expands to one directory named after the asset.
+          base="${archives[0]%.tar.gz}"
+          base="${base%.zip}"
+          if [ ! -f "$base/lib/cmake/adbhid/adbhid-config.cmake" ]; then
+            echo "::error::$base does not look like a libadbhid CMake package."
+            exit 1
+          fi
+          # CMake for MSVC cannot read the MSYS-style path bash reports here,
+          # so the Windows prefix is converted back to a drive-letter path.
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            prefix="$(cygpath -m "$PWD/$base")"
+          else
+            prefix="$PWD/$base"
+          fi
+          echo "ADBHID_PREFIX=$prefix" >> "$GITHUB_ENV"
+          echo "using libadbhid from $prefix"
+
       - name: Configure
         shell: bash
-        run: cmake --preset ${{ matrix.preset }} -DCMAKE_PREFIX_PATH="$AOAHID_PREFIX"
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_PREFIX_PATH="$AOAHID_PREFIX;$ADBHID_PREFIX"
 
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
@@ -202,6 +272,7 @@ jobs:
                           third-party/libaoahid/LICENSE third-party/libaoahid/NOTICE \
                           third-party/libaoahid/THIRD_PARTY_NOTICES.md \
                           third-party/libaoahid/third-party/libusb-copyright \
+                          third-party/libadbhid/LICENSE third-party/libadbhid/NOTICE \
                           third-party/DearImGui-LICENSE.txt third-party/GLFW-LICENSE.md \
                           third-party/cpp-httplib-LICENSE.txt third-party/Roboto-LICENSE.txt \
                           third-party/nativefiledialog-extended-LICENSE.txt \
@@ -213,14 +284,14 @@ jobs:
             fi
           done
           if [ "${{ matrix.platform }}" = "linux" ]; then
-            ls "$stage"/libaoahid.so.* "$stage"/libusb-1.0.so.* > /dev/null || missing=1
+            ls "$stage"/libaoahid.so.* "$stage"/libadbhid.so.* "$stage"/libusb-1.0.so.* > /dev/null || missing=1
             # libusb is LGPL-2.1-or-later and ships inside this archive, so
             # its corresponding source must travel with it.
             ls "$stage"/third-party/libaoahid/third-party/source/libusb-*.tar.* > /dev/null || missing=1
           else
             # Windows DLLs have no "lib" prefix (aoahid.dll, not
             # libaoahid.dll) unlike the Linux .so above.
-            ls "$stage"/aoahid*.dll > /dev/null || missing=1
+            ls "$stage"/aoahid*.dll "$stage"/adbhid*.dll > /dev/null || missing=1
             # libaoahid links libusb (LGPL-2.1-or-later) on Windows too; its
             # DLL and matching source archive must travel with this archive,
             # the same as the Linux .so and source checks above.

@@ -5,6 +5,9 @@
 - CMake 3.21+ and a C++20 compiler (GCC or Clang on Linux, MSVC on Windows)
 - [libaoahid](https://github.com/nemarpuc/libaoahid) 0.2.x
   (see below)
+- [libadbhid](https://github.com/nemarpuc/libadbhid) 0.1.1 or later, built with
+  the agents for the phone's CPUs embedded (its releases have them; from source
+  the workspace's `make libadbhid` builds them with the Android NDK)
 - For the GUI on Linux, the X11 and Wayland development headers GLFW builds
   against, and D-Bus for the file picker, for example on Debian/Ubuntu:
   `libwayland-dev libxkbcommon-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev libdbus-1-dev pkg-config`
@@ -90,6 +93,11 @@ matching libusb runtime.
 ```sh
 ctest --test-dir build --output-on-failure -C Release
 ```
+
+With `-DAOAHID_PLAYER_FAKE_ADBD=<libadbhid>/tests/fake_adbd/fake_adbd.py` the
+`adb_link_check` test also runs: it drives a Session through the adb link
+against libadbhid's fake adb server and checks the identity each HID was made
+with, the reports it got, and that renaming one HID registers only that one.
 
 Unit tests cover CSV parsing (rows, directives, key names, error reports), the
 script laps and coordinate scaling, how recordings write

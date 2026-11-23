@@ -23,7 +23,10 @@ There are three programs, all built on one shared engine:
 
 All HID, AOA, and USB work is done by
 [libaoahid](https://github.com/nemarpuc/libaoahid); see that repository for
-the protocol, descriptor, and transport details.
+the protocol, descriptor, and transport details. A phone can also be reached
+through the adb server with [libadbhid](https://github.com/nemarpuc/libadbhid)
+(uhid devices made by a small agent on the phone), chosen on the GUI's UHID
+tab; that way lets every uhid setting (name, ids, control rules) be chosen.
 
 Tested on real hardware: touchscreen, keyboard, mouse, gamepad, and media keys
 (the *toggle* profile) on a Samsung Galaxy Tab S11 and a POCO F6 Pro, from

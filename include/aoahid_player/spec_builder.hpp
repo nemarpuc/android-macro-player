@@ -11,9 +11,12 @@
 #include <utility>
 #include <vector>
 
+#include "api.hpp"
 #include "context.hpp"
-#include "device.hpp"
 #include "key_names.hpp"
+#include "profile.hpp"
+#include "raw_touch.hpp"
+#include "uhid_setup.hpp"
 
 // Turns the chosen profile settings into the immutable aoahid_spec objects a
 // connection uses. A Spec is built for one Node when it is opened and released
@@ -39,6 +42,19 @@ struct TouchSetup {
     int32_t height{};
     uint32_t max_contacts{};
     BatterySetup battery;
+    // Contact size (HID Width and Height, Linux ABS_MT_TOUCH_MAJOR / MINOR):
+    // the largest value, or 0 to leave both out of the descriptor. A touch
+    // sends contact_size in both (it must not exceed the maximum).
+    uint32_t contact_size_maximum{};
+    uint32_t contact_size{};
+    // Raw touchscreen: this player writes the report descriptor (raw_touch.hpp)
+    // instead of using the library's touchscreen profile, and adds the
+    // usages below, one bit each, to it. contact_size_maximum above is then
+    // the Width / Height range.
+    bool raw{};
+    bool raw_extras_report{true}; // the usages in a report of their own (RawTouchLayout)
+    std::vector<RawUsage> raw_usages;
+    std::string raw_error; // why the usages could not be read; empty when they could
 
     bool operator==(const TouchSetup&) const = default;
 };
@@ -108,6 +124,9 @@ struct ProfileSetup {
     PenSetup pen;
     DigitizerSetup digitizer;
     ToggleSetup toggle;
+    // What libadbhid may choose about the uhid devices; used only by a device
+    // connected through libadbhid (see uhid_setup.hpp).
+    UhidSetup uhid;
 
     bool operator==(const ProfileSetup&) const = default;
 };
@@ -122,9 +141,10 @@ inline uint32_t unsigned_bits(const int64_t maximum) noexcept {
     return bits;
 }
 
-inline aoahid_integer_field field(const int32_t minimum, const int32_t maximum,
-                                  const uint32_t bits) noexcept {
-    aoahid_integer_field value{};
+template <class Api>
+inline typename Api::integer_field field(const int32_t minimum, const int32_t maximum,
+                                         const uint32_t bits) noexcept {
+    typename Api::integer_field value{};
     value.logical_minimum = minimum;
     value.logical_maximum = maximum;
     value.bit_width = bits;
@@ -184,6 +204,17 @@ inline bool axis_is_unipolar(const aoahid_axis_role role) noexcept {
            role == AOAHID_AXIS_SIMULATION_THROTTLE;
 }
 
+inline RawTouchLayout raw_layout(const TouchSetup& setup) {
+    RawTouchLayout layout;
+    layout.contacts = setup.max_contacts;
+    layout.x_maximum = setup.width - 1;
+    layout.y_maximum = setup.height - 1;
+    layout.size_maximum = setup.contact_size_maximum;
+    layout.extras = setup.raw_usages;
+    layout.extras_report = setup.raw_extras_report;
+    return layout;
+}
+
 } // namespace spec_detail
 
 inline bool profile_enabled(const ProfileSetup& setup, const Profile profile) noexcept {
@@ -239,6 +270,10 @@ inline void set_profile_enabled(ProfileSetup& setup, const Profile profile,
 // Whether one profile is set up the same way in both, its switch included.
 inline bool same_profile(const ProfileSetup& a, const ProfileSetup& b,
                          const Profile profile) noexcept {
+    // A changed identity or rule re-registers the HID, like any other setting.
+    if (!(a.uhid.profiles[static_cast<size_t>(profile)] ==
+          b.uhid.profiles[static_cast<size_t>(profile)]))
+        return false;
     switch (profile) {
     case Profile::touch:
         return a.touch == b.touch;
@@ -351,6 +386,17 @@ inline bool validate_profile_fields(const ProfileSetup& setup, const Profile pro
             error = "Touchscreen contacts must be between 1 and 16.";
             return false;
         }
+        if (setup.touch.raw) {
+            if (!setup.touch.raw_error.empty()) {
+                error = "The raw touchscreen's extra usages: " + setup.touch.raw_error;
+                return false;
+            }
+            const std::string problem = raw_touch_problem(spec_detail::raw_layout(setup.touch));
+            if (!problem.empty()) {
+                error = "The raw touchscreen: " + problem;
+                return false;
+            }
+        }
         return true;
     case Profile::mouse:
         if (setup.mouse.buttons < 1 || setup.mouse.buttons > 65535) {
@@ -435,7 +481,7 @@ namespace spec_detail {
 
 // Adds the battery report. Both reports then need a Report ID: 1 for the
 // HID's own report, 2 for the battery.
-template <typename Options>
+template <class Api, typename Options>
 void apply_battery(Options& options, const BatterySetup& battery) noexcept {
     if (!battery.enabled)
         return;
@@ -443,11 +489,45 @@ void apply_battery(Options& options, const BatterySetup& battery) noexcept {
     options.enable_battery = 1U;
     options.battery.report_id = {1U, 2U, {0U, 0U, 0U}};
     options.battery.strength =
-        field(battery.minimum, battery.maximum, unsigned_bits(battery.maximum));
+        field<Api>(battery.minimum, battery.maximum, unsigned_bits(battery.maximum));
 }
 
-inline aoahid_result create_touch(const TouchSetup& setup, aoahid_spec** spec) {
-    aoahid_touchscreen_options options{};
+template <class Api>
+inline aoahid_result create_raw_touch(const TouchSetup& setup, typename Api::spec** spec) {
+    const RawTouchLayout layout = raw_layout(setup);
+    if (!raw_touch_problem(layout).empty())
+        return static_cast<aoahid_result>(Api::err_param);
+    const std::vector<uint8_t> descriptor = raw_touch_descriptor(layout);
+    // Every Input report of the descriptor is listed, the extras one too,
+    // though only the touch report is ever sent.
+    typename Api::raw_report reports[2]{};
+    reports[0].report_id.enabled = 1U;
+    reports[0].report_id.value = raw_touch_report_id;
+    reports[0].wire_length = static_cast<uint32_t>(raw_touch_report_size(layout));
+    size_t report_count = 1U;
+    if (const size_t extras = raw_touch_extras_report_size(layout); extras > 0U) {
+        reports[1].report_id.enabled = 1U;
+        reports[1].report_id.value = raw_touch_extras_report_id;
+        reports[1].wire_length = static_cast<uint32_t>(extras);
+        report_count = 2U;
+    }
+    typename Api::raw_options options{};
+    options.struct_size = static_cast<uint32_t>(sizeof(options));
+    options.descriptor = descriptor.data();
+    options.descriptor_length = descriptor.size();
+    options.reports = reports;
+    options.report_count = report_count;
+    // The library asks for this acknowledgement of every descriptor it did not
+    // write itself: nothing promises the phone's drivers accept it.
+    options.acknowledges_no_android_support = 1U;
+    return static_cast<aoahid_result>(Api::spec_create_raw(&options, spec));
+}
+
+template <class Api>
+inline aoahid_result create_touch(const TouchSetup& setup, typename Api::spec** spec) {
+    if (setup.raw)
+        return create_raw_touch<Api>(setup, spec);
+    typename Api::touchscreen_options options{};
     options.struct_size = static_cast<uint32_t>(sizeof(options));
     options.maximum_contacts = setup.max_contacts;
     // One report carries every declared slot, so a frame is never split
@@ -455,45 +535,56 @@ inline aoahid_result create_touch(const TouchSetup& setup, aoahid_spec** spec) {
     options.contacts_per_report = setup.max_contacts;
     // Four bits cover the 0..15 Contact Identifier space that
     // maximum_contacts is itself capped at.
-    options.contact_id = field(0, 15, 4);
-    options.x = field(0, setup.width - 1, unsigned_bits(setup.width - 1));
-    options.y = field(0, setup.height - 1, unsigned_bits(setup.height - 1));
-    options.contact_count = field(0, static_cast<int32_t>(setup.max_contacts),
+    options.contact_id = field<Api>(0, 15, 4);
+    options.x = field<Api>(0, setup.width - 1, unsigned_bits(setup.width - 1));
+    options.y = field<Api>(0, setup.height - 1, unsigned_bits(setup.height - 1));
+    options.contact_count = field<Api>(0, static_cast<int32_t>(setup.max_contacts),
                                   unsigned_bits(static_cast<int64_t>(setup.max_contacts)));
-    // The CSV touch row carries no pressure, geometry, or scan time, so
-    // those optional fields stay out of the descriptor entirely.
-    apply_battery(options, setup.battery);
-    return aoahid_spec_create_touchscreen(&options, spec);
+    // The CSV touch row carries no pressure or scan time, so those optional
+    // fields stay out of the descriptor. Contact size is declared only when
+    // the setup asks for it (a phone's own panel reports it).
+    if (setup.contact_size_maximum > 0) {
+        const auto maximum = static_cast<int32_t>(setup.contact_size_maximum);
+        options.enable_width = 1U;
+        options.width = field<Api>(0, maximum, unsigned_bits(maximum));
+        options.enable_height = 1U;
+        options.height = field<Api>(0, maximum, unsigned_bits(maximum));
+    }
+    apply_battery<Api>(options, setup.battery);
+    return static_cast<aoahid_result>(Api::spec_create_touchscreen(&options, spec));
 }
 
-inline aoahid_result create_mouse(const MouseSetup& setup, aoahid_spec** spec) {
-    aoahid_mouse_options options{};
+template <class Api>
+inline aoahid_result create_mouse(const MouseSetup& setup, typename Api::spec** spec) {
+    typename Api::mouse_options options{};
     options.struct_size = static_cast<uint32_t>(sizeof(options));
     options.button_count = setup.buttons;
     // Relative deltas; libaoahid keeps a 64-bit pending total and emits
     // in-range fragments, so this range bounds one report, not one script
     // row. The wheel serves live control; AC Pan stays undeclared.
-    options.x = field(-32767, 32767, 16);
-    options.y = field(-32767, 32767, 16);
+    options.x = field<Api>(-32767, 32767, 16);
+    options.y = field<Api>(-32767, 32767, 16);
     options.enable_wheel = 1U;
-    options.wheel = field(-127, 127, 8);
-    apply_battery(options, setup.battery);
-    return aoahid_spec_create_mouse(&options, spec);
+    options.wheel = field<Api>(-127, 127, 8);
+    apply_battery<Api>(options, setup.battery);
+    return static_cast<aoahid_result>(Api::spec_create_mouse(&options, spec));
 }
 
-inline aoahid_result create_key(const KeySetup& setup, aoahid_spec** spec) {
-    aoahid_keyboard_options options{};
+template <class Api>
+inline aoahid_result create_key(const KeySetup& setup, typename Api::spec** spec) {
+    typename Api::keyboard_options options{};
     options.struct_size = static_cast<uint32_t>(sizeof(options));
     // The keyboard profile is full NKRO: every usage is a one-bit Variable
     // field, so there is no Array slot count or ErrorRollOver encoding to
     // configure.
     options.usage_minimum = setup.usage_minimum;
     options.usage_maximum = setup.usage_maximum;
-    apply_battery(options, setup.battery);
-    return aoahid_spec_create_keyboard(&options, spec);
+    apply_battery<Api>(options, setup.battery);
+    return static_cast<aoahid_result>(Api::spec_create_keyboard(&options, spec));
 }
 
-inline aoahid_result create_gamepad(const GamepadSetup& setup, aoahid_spec** spec) {
+template <class Api>
+inline aoahid_result create_gamepad(const GamepadSetup& setup, typename Api::spec** spec) {
     const uint32_t bits = setup.axis_bits;
     const int32_t signed_extent = static_cast<int32_t>((int64_t{1} << (bits - 1)) - 1);
     // A 32-bit unipolar axis would need 2^32-1, which no longer fits the
@@ -502,25 +593,25 @@ inline aoahid_result create_gamepad(const GamepadSetup& setup, aoahid_spec** spe
     const int32_t unsigned_extent = static_cast<int32_t>(
         unsigned_span > int64_t{INT32_MAX} ? int64_t{INT32_MAX} : unsigned_span);
 
-    std::vector<aoahid_gamepad_axis_option> axes;
+    std::vector<typename Api::gamepad_axis_option> axes;
     axes.reserve(setup.axes.size());
     for (const aoahid_axis_role role : setup.axes) {
         const AxisIdentity* identity = find_axis(role);
         if (identity == nullptr)
             return AOAHID_ERR_PARAM;
-        aoahid_gamepad_axis_option axis{};
+        typename Api::gamepad_axis_option axis{};
         axis.role = identity->role;
         axis.usage_page = identity->usage_page;
         axis.usage = identity->usage;
-        axis.value = axis_is_unipolar(role) ? field(0, unsigned_extent, bits)
-                                            : field(-signed_extent, signed_extent, bits);
+        axis.value = axis_is_unipolar(role) ? field<Api>(0, unsigned_extent, bits)
+                                            : field<Api>(-signed_extent, signed_extent, bits);
         axis.neutral_value = 0;
         axis.expected_linux_code = identity->linux_code;
         axis.expected_android_axis = identity->android_axis;
         axes.push_back(axis);
     }
 
-    aoahid_gamepad_options options{};
+    typename Api::gamepad_options options{};
     options.struct_size = static_cast<uint32_t>(sizeof(options));
     // aoahid_spec_create_gamepad always emits the Generic Desktop / Game Pad
     // Application Collection; there is no Joystick form to select.
@@ -536,42 +627,45 @@ inline aoahid_result create_gamepad(const GamepadSetup& setup, aoahid_spec** spe
         options.hat_logical_maximum = 7;
         options.hat_bit_width = 4U;
     }
-    apply_battery(options, setup.battery);
-    return aoahid_spec_create_gamepad(&options, spec);
+    apply_battery<Api>(options, setup.battery);
+    return static_cast<aoahid_result>(Api::spec_create_gamepad(&options, spec));
 }
 
-inline aoahid_result create_pen(const PenSetup& setup, aoahid_spec** spec) {
-    aoahid_pen_options options{};
+template <class Api>
+inline aoahid_result create_pen(const PenSetup& setup, typename Api::spec** spec) {
+    typename Api::pen_options options{};
     options.struct_size = static_cast<uint32_t>(sizeof(options));
-    options.x = field(0, setup.width - 1, unsigned_bits(setup.width - 1));
-    options.y = field(0, setup.height - 1, unsigned_bits(setup.height - 1));
+    options.x = field<Api>(0, setup.width - 1, unsigned_bits(setup.width - 1));
+    options.y = field<Api>(0, setup.height - 1, unsigned_bits(setup.height - 1));
     options.enable_pressure = 1U;
     options.pressure =
-        field(0, setup.pressure_maximum, unsigned_bits(setup.pressure_maximum));
+        field<Api>(0, setup.pressure_maximum, unsigned_bits(setup.pressure_maximum));
     // Hover must be declared, or libaoahid rejects the in_range=1, tip=0
     // sample the CSV pen row is able to express.
     options.enable_hover = 1U;
-    apply_battery(options, setup.battery);
-    return aoahid_spec_create_pen(&options, spec);
+    apply_battery<Api>(options, setup.battery);
+    return static_cast<aoahid_result>(Api::spec_create_pen(&options, spec));
 }
 
-inline aoahid_result create_digitizer(const DigitizerSetup& setup, aoahid_spec** spec) {
-    aoahid_digitizer_options options{};
+template <class Api>
+inline aoahid_result create_digitizer(const DigitizerSetup& setup, typename Api::spec** spec) {
+    typename Api::digitizer_options options{};
     options.struct_size = static_cast<uint32_t>(sizeof(options));
-    options.x = field(0, setup.width - 1, unsigned_bits(setup.width - 1));
-    options.y = field(0, setup.height - 1, unsigned_bits(setup.height - 1));
+    options.x = field<Api>(0, setup.width - 1, unsigned_bits(setup.width - 1));
+    options.y = field<Api>(0, setup.height - 1, unsigned_bits(setup.height - 1));
     options.enable_pressure = 1U;
     options.pressure =
-        field(0, setup.pressure_maximum, unsigned_bits(setup.pressure_maximum));
+        field<Api>(0, setup.pressure_maximum, unsigned_bits(setup.pressure_maximum));
     // Hover must be declared, or libaoahid rejects the in_range=1, tip=0
     // sample the CSV digitizer row is able to express.
     options.enable_hover = 1U;
-    apply_battery(options, setup.battery);
-    return aoahid_spec_create_digitizer(&options, spec);
+    apply_battery<Api>(options, setup.battery);
+    return static_cast<aoahid_result>(Api::spec_create_digitizer(&options, spec));
 }
 
-inline aoahid_result create_toggle(const ToggleSetup& setup, aoahid_spec** spec) {
-    aoahid_toggle_options options{};
+template <class Api>
+inline aoahid_result create_toggle(const ToggleSetup& setup, typename Api::spec** spec) {
+    typename Api::toggle_options options{};
     options.struct_size = static_cast<uint32_t>(sizeof(options));
     options.application_page = 0x0CU; // Consumer
     options.application_usage = 0x01U; // Consumer Control
@@ -619,39 +713,41 @@ inline aoahid_result create_toggle(const ToggleSetup& setup, aoahid_spec** spec)
     options.expected_linux_event_types = expected_types;
     options.expected_linux_codes = expected_codes;
 
-    apply_battery(options, setup.battery);
-    return aoahid_spec_create_toggle(&options, spec);
+    apply_battery<Api>(options, setup.battery);
+    return static_cast<aoahid_result>(Api::spec_create_toggle(&options, spec));
 }
 
 } // namespace spec_detail
 
-// Builds the Spec of one profile. The Node keeps its own reference, so the
-// caller releases `spec` once the Node is open.
-inline bool build_spec(const Profile profile, const ProfileSetup& setup, aoahid_spec*& spec,
+// Builds the Spec of one profile with library `Api` (AoaApi or AdbApi). The
+// Node keeps its own reference, so the caller releases `spec` once the Node is
+// open.
+template <class Api>
+inline bool build_spec(const Profile profile, const ProfileSetup& setup, typename Api::spec*& spec,
                        std::string& error) {
     spec = nullptr;
     aoahid_result result = AOAHID_ERR_PARAM;
     switch (profile) {
     case Profile::touch:
-        result = spec_detail::create_touch(setup.touch, &spec);
+        result = spec_detail::create_touch<Api>(setup.touch, &spec);
         break;
     case Profile::mouse:
-        result = spec_detail::create_mouse(setup.mouse, &spec);
+        result = spec_detail::create_mouse<Api>(setup.mouse, &spec);
         break;
     case Profile::key:
-        result = spec_detail::create_key(setup.key, &spec);
+        result = spec_detail::create_key<Api>(setup.key, &spec);
         break;
     case Profile::gamepad:
-        result = spec_detail::create_gamepad(setup.gamepad, &spec);
+        result = spec_detail::create_gamepad<Api>(setup.gamepad, &spec);
         break;
     case Profile::pen:
-        result = spec_detail::create_pen(setup.pen, &spec);
+        result = spec_detail::create_pen<Api>(setup.pen, &spec);
         break;
     case Profile::digitizer:
-        result = spec_detail::create_digitizer(setup.digitizer, &spec);
+        result = spec_detail::create_digitizer<Api>(setup.digitizer, &spec);
         break;
     case Profile::toggle:
-        result = spec_detail::create_toggle(setup.toggle, &spec);
+        result = spec_detail::create_toggle<Api>(setup.toggle, &spec);
         break;
     default:
         break;
@@ -659,10 +755,16 @@ inline bool build_spec(const Profile profile, const ProfileSetup& setup, aoahid_
     if (result != AOAHID_OK) {
         spec = nullptr;
         error = "The " + describe_profiles(profile_bit(profile)) +
-                " settings were rejected: " + explain_error(result);
+                " settings were rejected: " + explain_result(Api::link, result);
         return false;
     }
     return true;
+}
+
+// The libaoahid form.
+inline bool build_spec(const Profile profile, const ProfileSetup& setup, aoahid_spec*& spec,
+                       std::string& error) {
+    return build_spec<AoaApi>(profile, setup, spec, error);
 }
 
 } // namespace aoap

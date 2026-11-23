@@ -31,6 +31,8 @@ Session::~Session() {
     disconnect();
     if (discovery_ != nullptr)
         aoahid_discovery_destroy(discovery_);
+    if (adb_discovery_ != nullptr)
+        adbhid_discovery_destroy(adb_discovery_);
 }
 
 void Session::note(const Severity severity, const std::string& text) const {
@@ -50,12 +52,49 @@ bool Session::ensure_context(std::string& error) {
     return true;
 }
 
+bool Session::ensure_adb_context(std::string& error) {
+    if (adb_context_)
+        return true;
+    const aoahid_result result = adb_context_.create(adb_server_.host, adb_server_.port);
+    if (result != AOAHID_OK) {
+        error = "The adb connection could not be set up. " + explain_adb_error(result);
+        return false;
+    }
+    return true;
+}
+
 bool Session::refresh(std::vector<DeviceEntry>& devices, std::string& error) {
     devices.clear();
+    listed_.clear();
+    listed_keys_.clear();
     if (connected()) {
         error = "Disconnect before refreshing the device list.";
         return false;
     }
+
+    std::string aoa_error;
+    const bool aoa_ok = refresh_aoa(devices, aoa_error);
+    std::string adb_error;
+    bool adb_ok = false;
+    if (adb_enabled_)
+        adb_ok = refresh_adb(devices, adb_error);
+
+    if (!aoa_ok && !adb_ok) {
+        error = aoa_error;
+        if (!adb_error.empty())
+            error += (error.empty() ? "" : " ") + adb_error;
+        return false;
+    }
+    // One way failing is not the other's problem: the phones the working way
+    // found are listed and the failure is told once.
+    if (!aoa_ok)
+        note(Severity::warning, aoa_error);
+    if (adb_enabled_ && !adb_ok)
+        note(Severity::info, adb_error);
+    return true;
+}
+
+bool Session::refresh_aoa(std::vector<DeviceEntry>& devices, std::string& error) {
     if (!ensure_context(error))
         return false;
 
@@ -74,14 +113,12 @@ bool Session::refresh(std::vector<DeviceEntry>& devices, std::string& error) {
     discovery_ = found;
 
     const size_t count = aoahid_discovery_count(discovery_);
-    devices.reserve(count);
-    listed_.clear();
-    listed_keys_.clear();
     for (size_t index = 0; index < count; ++index) {
         const aoahid_device_info* info = aoahid_discovery_get(discovery_, index);
         if (info == nullptr || info->protocol_version < 2U)
             continue;
         DeviceEntry entry;
+        entry.link = Link::aoa;
         entry.label = device_label(info);
         entry.product = text_or(info->product, "Android device");
         entry.serial = text_or(info->serial, "");
@@ -102,7 +139,40 @@ bool Session::refresh(std::vector<DeviceEntry>& devices, std::string& error) {
         entry.key = entry.serial.empty() ? std::string(identity) : entry.serial;
         listed_keys_.push_back(entry.key);
         devices.push_back(std::move(entry));
-        listed_.push_back(index);
+        listed_.push_back({Link::aoa, index});
+    }
+    return true;
+}
+
+bool Session::refresh_adb(std::vector<DeviceEntry>& devices, std::string& error) {
+    if (!ensure_adb_context(error))
+        return false;
+    adbhid_discovery* found = nullptr;
+    const aoahid_result result = static_cast<aoahid_result>(
+        adbhid_discover(adb_context_.native_handle(), discover_timeout_ms, &found));
+    if (result != AOAHID_OK) {
+        error = "Searching for phones through adb failed. " + explain_adb_error(result);
+        return false;
+    }
+    if (adb_discovery_ != nullptr)
+        adbhid_discovery_destroy(adb_discovery_);
+    adb_discovery_ = found;
+
+    const size_t count = adbhid_discovery_count(adb_discovery_);
+    for (size_t index = 0; index < count; ++index) {
+        const adbhid_device_info* info = adbhid_discovery_get(adb_discovery_, index);
+        if (info == nullptr || info->serial == nullptr || info->serial[0] == '\0')
+            continue;
+        DeviceEntry entry;
+        entry.link = Link::adb;
+        entry.label = device_label(info);
+        entry.product = text_or(info->model, text_or(info->product, "Android device").c_str());
+        entry.serial = info->serial;
+        entry.state = text_or(info->state, "");
+        entry.key = "adb:" + entry.serial;
+        listed_keys_.push_back(entry.key);
+        devices.push_back(std::move(entry));
+        listed_.push_back({Link::adb, index});
     }
     return true;
 }
@@ -125,8 +195,13 @@ bool Session::accessory(const std::vector<size_t>& selection, std::string& error
 
     bool success = false;
     for (const size_t index : selection) {
-        const aoahid_device_info* info =
-            index < listed_.size() ? aoahid_discovery_get(discovery_, listed_[index]) : nullptr;
+        if (index < listed_.size() && listed_[index].link == Link::adb) {
+            note(Severity::info, "A phone reached through adb needs no accessory mode.");
+            continue;
+        }
+        const aoahid_device_info* info = index < listed_.size()
+                                             ? aoahid_discovery_get(discovery_, listed_[index].index)
+                                             : nullptr;
         if (info == nullptr) {
             note(Severity::warning, "A selected device is no longer in the list; refresh it.");
             continue;
@@ -157,7 +232,7 @@ bool Session::connect(const std::vector<size_t>& selection,
         error = "Already connected. Disconnect first.";
         return false;
     }
-    if (discovery_ == nullptr) {
+    if (listed_.empty()) {
         error = "Refresh the device list first.";
         return false;
     }
@@ -169,46 +244,75 @@ bool Session::connect(const std::vector<size_t>& selection,
         error = "Each selected device needs its own profile setup.";
         return false;
     }
-    for (const ProfileSetup& setup : setups) {
-        if (!validate_setup(setup, error))
+    for (size_t chosen = 0; chosen < selection.size(); ++chosen) {
+        if (!validate_setup(setups[chosen], error))
             return false;
+        // The uhid settings are read only for a device reached through adb.
+        if (selection[chosen] < listed_.size() && listed_[selection[chosen]].link == Link::adb) {
+            const std::string problem = uhid_problem(setups[chosen].uhid);
+            if (!problem.empty()) {
+                error = "The uhid settings were rejected. " + problem;
+                return false;
+            }
+        }
     }
-    if (!ensure_context(error))
-        return false;
 
     for (size_t chosen = 0; chosen < selection.size(); ++chosen) {
         const size_t index = selection[chosen];
-        const aoahid_device_info* info =
-            index < listed_.size() ? aoahid_discovery_get(discovery_, listed_[index]) : nullptr;
-        if (info == nullptr) {
+        if (index >= listed_.size()) {
             note(Severity::warning, "A selected device is no longer in the list; refresh it.");
             continue;
         }
-        const std::string label = device_label(info);
-        Device device;
-        const aoahid_result result = device.open(context_, info);
-        if (result != AOAHID_OK) {
-            note(Severity::warning, "Could not open " + label + ". " + explain_error(result));
+        const Link link = listed_[index].link;
+        std::unique_ptr<Device> device;
+        std::string label;
+        aoahid_result result = AOAHID_OK;
+        if (link == Link::aoa) {
+            const aoahid_device_info* info =
+                discovery_ != nullptr ? aoahid_discovery_get(discovery_, listed_[index].index)
+                                      : nullptr;
+            if (info == nullptr || !ensure_context(error)) {
+                note(Severity::warning, "A selected device is no longer in the list; refresh it.");
+                continue;
+            }
+            label = device_label(info);
+            device = open_aoa_device(context_, info, result);
+        } else {
+            const adbhid_device_info* info =
+                adb_discovery_ != nullptr
+                    ? adbhid_discovery_get(adb_discovery_, listed_[index].index)
+                    : nullptr;
+            if (info == nullptr || !ensure_adb_context(error)) {
+                note(Severity::warning, "A selected device is no longer in the list; refresh it.");
+                continue;
+            }
+            label = device_label(info);
+            device = open_adb_device(adb_context_, info, setups[chosen].uhid.device, result);
+        }
+        if (device == nullptr) {
+            note(Severity::warning,
+                 "Could not open " + label + ". " + explain_result(link, result));
             continue;
         }
         ProfileSetup setup = setups[chosen];
         resolve_pen_surface(setup);
         const uint32_t wanted = enabled_profiles(setup);
         std::string problems;
-        open_profiles(device, setup, problems);
+        open_profiles(*device, setup, problems);
         if (!problems.empty())
             note(Severity::warning, problems);
-        if (wanted != 0U && device.profile_mask() == 0U)
+        if (wanted != 0U && device->profile_mask() == 0U)
             continue; // nothing could be registered; Device's destructor closes it
         note(Severity::info, "Connected " + label + ".");
         // libaoahid's documented order: the Bulk Channel opens after the Nodes.
-        if (bridge.enabled) {
+        // Only a libaoahid device has an ADB interface to serve.
+        if (bridge.enabled && link == Link::aoa) {
             const size_t port = size_t{bridge.first_port} + group_.size();
             if (port > UINT16_MAX) {
                 note(Severity::warning, "ADB Bridge for " + label + " not started: no port left "
                                                                     "above " +
                                             std::to_string(bridge.first_port) + ".");
-            } else if (const int code = device.start_adb_bridge(static_cast<uint16_t>(port));
+            } else if (const int code = device->start_adb_bridge(static_cast<uint16_t>(port));
                        code != 0) {
                 note(Severity::warning, "ADB Bridge for " + label + " not started: " +
                                             explain_adb_bridge_error(

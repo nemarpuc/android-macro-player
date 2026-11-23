@@ -11,6 +11,7 @@
 #include "aoahid_player/device.hpp"
 
 #include <imgui.h>
+#include <misc/cpp/imgui_stdlib.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -31,6 +32,13 @@ bool has_hid(const DeviceConfig& config) noexcept {
 
 // "18d1:2d00  ·  Bus 1 Port 2  ·  SERIAL"
 std::string device_detail(const aoap::DeviceEntry& device) {
+    if (device.link == aoap::Link::adb) {
+        // A phone the adb server lists; only "device" can be opened.
+        std::string detail = "adb  ·  " + (device.serial.empty() ? std::string("?") : device.serial);
+        if (!device.state.empty() && device.state != "device")
+            detail += "  ·  " + device.state;
+        return detail;
+    }
     std::string ports;
     for (int i = 0; i < device.port_path_length; ++i) {
         if (i > 0)
@@ -482,6 +490,48 @@ void App::draw_touch_settings(DeviceConfig& config, const std::string& key) {
     ui::slider_int("##contacts", &config.touch_contacts, 1, 16, " fingers");
     ImGui::SetItemTooltip("The Live tab always uses the last one (see the Live tab's active "
                           "touches list), so a script gets one fewer than this to itself.");
+
+    field("Contact size max");
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputInt("##size_max", &config.touch_size_max, 0, 0);
+    config.touch_size_max = std::clamp(config.touch_size_max, 0, 65535);
+    ImGui::SetItemTooltip("Touch Major / Minor (Width / Height) of every contact: its largest "
+                          "value, or 0 to leave them out. A phone's own panel declares 255.");
+    if (config.touch_size_max > 0) {
+        field("Contact size");
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputInt("##size_value", &config.touch_size_value, 0, 0);
+        config.touch_size_value = std::clamp(config.touch_size_value, 0, config.touch_size_max);
+        ImGui::SetItemTooltip("The size sent with every touch, up to the maximum.");
+    }
+
+    field("Own descriptor");
+    ui::toggle("##touch_raw", &config.touch_raw);
+    ImGui::SetItemTooltip("Write the touchscreen's HID report descriptor here instead of using "
+                          "the library's touchscreen profile, so extra keys can be added "
+                          "(below). The report is the same touch report, so scripts, the Live "
+                          "tab and the other profiles are not affected.");
+    if (config.touch_raw) {
+        field("Extra usages");
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputText("##touch_raw_usages", &config.touch_raw_usages);
+        ImGui::SetItemTooltip("One bit each, as PAGE:USAGE in hex, separated by spaces: "
+                              "01:82 is System Sleep, 09:19 is Button 25. The phone's Linux "
+                              "driver decides which key each becomes (docs/GUI.md lists what "
+                              "was measured on one phone).");
+        field("Own report");
+        ui::toggle("##touch_raw_report", &config.touch_raw_report);
+        ImGui::SetItemTooltip("On: the extra usages are a second report, and the phone shows "
+                              "them as a second input device with the same name. Off: they are "
+                              "in the touch report, where hid-multitouch makes the panel a "
+                              "touchpad (it loses its touchscreen source).");
+        std::vector<aoap::RawUsage> parsed;
+        std::string why;
+        if (!aoap::parse_raw_usages(config.touch_raw_usages, parsed, why))
+            small_colored(theme::danger, why);
+        else
+            small_dim((std::to_string(parsed.size()) + " extra usages.").c_str());
+    }
 }
 
 void App::draw_mouse_settings(DeviceConfig& config) {

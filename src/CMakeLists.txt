@@ -17,6 +17,8 @@ add_library(aoahid_player_core STATIC
   recorder.cpp
   session.cpp
   timing.cpp
+  raw_touch.cpp
+  uhid_setup.cpp
   # aoahid_adb_proxy v0.1.0 (MIT), vendored unmodified from
   # github.com/nemarpuc/aoahid_adb_proxy at bff5aaa. It needs libaoahid 0.2.
   "${PROJECT_SOURCE_DIR}/third_party/aoahid_adb_proxy/aoahid_adb_proxy.cpp"
@@ -31,7 +33,7 @@ target_include_directories(aoahid_player_core PUBLIC
 target_include_directories(aoahid_player_core PRIVATE
   "${PROJECT_SOURCE_DIR}/third_party/aoahid_adb_proxy")
 
-target_link_libraries(aoahid_player_core PUBLIC aoahid::aoahid Threads::Threads)
+target_link_libraries(aoahid_player_core PUBLIC aoahid::aoahid adbhid::adbhid Threads::Threads)
 if(WIN32)
   target_link_libraries(aoahid_player_core PRIVATE ws2_32)
 endif()

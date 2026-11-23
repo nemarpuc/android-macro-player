@@ -88,6 +88,9 @@ class Engine final : private aoap::PlaybackObserver {
     Engine& operator=(const Engine&) = delete;
 
     void refresh();
+    // Whether the next refresh also lists the phones the adb server lists, and
+    // where that server listens (aoap::Session::set_adb_enabled / set_adb_server).
+    void set_adb_link(bool enabled, std::string host, uint16_t port);
     // One ProfileSetup per selected device, in the same order.
     void connect(std::vector<size_t> selection, std::vector<aoap::ProfileSetup> setups);
     void disconnect();
@@ -237,6 +240,8 @@ class Engine final : private aoap::PlaybackObserver {
     aoap::Player player_;
 
     mutable std::mutex mutex_;
+    bool adb_link_{};            // guarded by mutex_
+    aoap::AdbServer adb_server_; // guarded by mutex_
     std::condition_variable ready_;
     std::deque<Command> queue_;
     bool running_play_{};

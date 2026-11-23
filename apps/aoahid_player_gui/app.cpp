@@ -68,7 +68,7 @@ App::App(std::function<void()> wake)
     // One-time adb pre-flight: read every phone's screen size while the server
     // is up, then stop it so it does not hold the phones' USB interfaces
     // during the scan below, or later during Connect's own AOA handshake.
-    startup_prep_task_ = std::async(std::launch::async, [wake = wake_] {
+    startup_prep_task_ = std::async(std::launch::async, [keep_server = adb_link_, wake = wake_] {
         StartupPrep result;
         std::string error;
         if (aoap::adb_start_server(error))
@@ -78,8 +78,11 @@ App::App(std::function<void()> wake)
         std::vector<aoap::AdbDevice> listed;
         if (aoap::adb_list_devices(listed, result.size_error)) {
             for (const aoap::AdbDevice& device : listed) {
-                // A bridge's network serial is not the phone's own.
-                if (device.state != "device" || aoap::adb_network_serial(device.serial))
+                // A bridge's network serial (127.0.0.1:port) is not the phone's
+                // own; a phone on the network (192.168.0.5:port) is.
+                if (device.state != "device" ||
+                    (aoap::adb_network_serial(device.serial) &&
+                     device.serial.rfind("127.0.0.1:", 0) == 0))
                     continue;
                 ScreenSize size{device.serial, 0, 0};
                 if (aoap::adb_screen_size(device.serial, size.width, size.height,
@@ -90,7 +93,9 @@ App::App(std::function<void()> wake)
                 result.size_error = "adb lists no device.";
         }
         std::string stop_error;
-        if (aoap::adb_kill_server(stop_error)) {
+        if (keep_server) {
+            // The adb link needs the server: it is left running.
+        } else if (aoap::adb_kill_server(stop_error)) {
             if (result.status != AdbStatus::not_found)
                 result.status = AdbStatus::stopped;
         } else if (aoap::adb_missing(stop_error)) {
@@ -156,6 +161,9 @@ Settings App::current_settings() const {
     settings.adb_ports = adb_ports_;
     settings.api_enabled = api_enabled_;
     settings.api_port = api_port_;
+    settings.adb_link = adb_link_;
+    settings.adb_host = adb_host_;
+    settings.adb_server_port = adb_server_port_;
     settings.record_coords = record_coords_;
     settings.live_release_key = live_release_key_;
     settings.player_play_key = player_keys_[0];
@@ -215,6 +223,10 @@ void App::apply_settings(const Settings& settings) {
     adb_ports_ = settings.adb_ports;
     api_enabled_ = settings.api_enabled;
     api_port_ = settings.api_port;
+    adb_link_ = settings.adb_link;
+    adb_host_ = settings.adb_host;
+    adb_server_port_ = settings.adb_server_port;
+    engine_.set_adb_link(adb_link_, adb_host_, static_cast<uint16_t>(adb_server_port_));
     record_coords_ = std::clamp(settings.record_coords, 0, 1);
     live_release_key_ = settings.live_release_key;
     player_keys_[0] = settings.player_play_key;
@@ -289,8 +301,22 @@ void App::persist_settings() {
 
 aoap::ProfileSetup App::build_setup(const DeviceConfig& config) const {
     aoap::ProfileSetup setup;
-    setup.touch = {config.use_touch, config.touch_width, config.touch_height,
-                   static_cast<uint32_t>(config.touch_contacts), {}};
+    setup.touch.enabled = config.use_touch;
+    setup.touch.width = config.touch_width;
+    setup.touch.height = config.touch_height;
+    setup.touch.max_contacts = static_cast<uint32_t>(config.touch_contacts);
+    setup.touch.contact_size_maximum = static_cast<uint32_t>(config.touch_size_max);
+    setup.touch.contact_size =
+        static_cast<uint32_t>(std::min(config.touch_size_value, config.touch_size_max));
+    setup.touch.raw = config.touch_raw;
+    setup.touch.raw_extras_report = config.touch_raw_report;
+    if (config.touch_raw) {
+        std::string why;
+        if (aoap::parse_raw_usages(config.touch_raw_usages, setup.touch.raw_usages, why))
+            setup.touch.raw_usages.shrink_to_fit();
+        else
+            setup.touch.raw_error = why;
+    }
     setup.mouse = {config.use_mouse, static_cast<uint32_t>(config.mouse_buttons), {}};
     setup.key = {config.use_key, static_cast<uint16_t>(config.key_min),
                  static_cast<uint16_t>(config.key_max), {}};
@@ -305,6 +331,7 @@ aoap::ProfileSetup App::build_setup(const DeviceConfig& config) const {
     setup.digitizer.enabled = config.use_digitizer;
     aoap::resolve_pen_surface(setup);
     setup.toggle.enabled = config.use_toggle;
+    setup.uhid = config.uhid;
     // A battery that is off keeps the core's own numbers, so its saved range
     // never counts as a change to apply.
     for (size_t index = 0; index < aoap::profile_count; ++index) {
@@ -601,12 +628,20 @@ void App::poll() {
         set_adb_status(result.status);
         sizes_checked_ = true;
         for (const ScreenSize& size : result.sizes) {
-            DeviceConfig& config = config_for(size.serial);
-            size_read_.insert(size.serial);
-            if (config.touch_size_typed)
-                continue;
-            config.touch_width = size.width;
-            config.touch_height = size.height;
+            // The AOA entry of a phone is keyed by its serial, its adb entry by
+            // "adb:<serial>" (aoap::DeviceEntry::key); the adb one only when the
+            // adb link is on, so no section is made for a way not in use.
+            std::vector<std::string> keys{size.serial};
+            if (adb_link_)
+                keys.push_back("adb:" + size.serial);
+            for (const std::string& key : keys) {
+                DeviceConfig& config = config_for(key);
+                size_read_.insert(key);
+                if (config.touch_size_typed)
+                    continue;
+                config.touch_width = size.width;
+                config.touch_height = size.height;
+            }
             log_.message(aoap::Severity::info,
                          "Screen size from adb: " + size.serial + " is " +
                              std::to_string(size.width) + " x " + std::to_string(size.height) +
@@ -760,9 +795,20 @@ void App::retry() {
     if (skip_adb)
         log_.message(aoap::Severity::info,
                      "The adb server is left running because a recording is in progress.");
-    retry_task_ = std::async(std::launch::async, [skip_adb, wake = wake_] {
+    retry_task_ = std::async(std::launch::async, [skip_adb, keep_server = adb_link_,
+                                                  wake = wake_] {
         RetryPrep result;
-        if (!skip_adb) {
+        if (!skip_adb && keep_server) {
+            // The adb link lists phones through the server, so it is started
+            // (when it is not running) instead of stopped.
+            std::string error;
+            if (aoap::adb_start_server(error)) {
+                result.status = AdbStatus::running;
+            } else {
+                result.status =
+                    aoap::adb_missing(error) ? AdbStatus::not_found : AdbStatus::unknown;
+            }
+        } else if (!skip_adb) {
             std::string error;
             if (aoap::adb_kill_server(error)) {
                 result.status = AdbStatus::stopped;
@@ -1316,6 +1362,8 @@ void App::frame() {
             draw_recorder();
         else if (tab_ == Tab::adb)
             draw_adb();
+        else if (tab_ == Tab::uhid)
+            draw_uhid();
         else
             draw_settings();
         if (progress < 1.0f)

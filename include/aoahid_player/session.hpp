@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "context.hpp"
@@ -14,8 +15,17 @@
 
 namespace aoap {
 
-// One AOA-capable device from the last refresh.
+// Where the adb server listens (libadbhid does not read ADB_SERVER_SOCKET).
+struct AdbServer {
+    std::string host{"127.0.0.1"};
+    uint16_t port{5037};
+};
+
+// One device from the last refresh: an AOA-capable phone on the USB bus
+// (Link::aoa) or a phone the adb server lists (Link::adb). A phone that is both
+// is listed twice, once per way to reach it.
 struct DeviceEntry {
+    Link link{Link::aoa};
     std::string label; // "product  vid:pid  serial"
     std::string product;
     std::string serial;
@@ -25,6 +35,8 @@ struct DeviceEntry {
     uint8_t port_path_length{};
     uint8_t port_path[7]{}; // MAX_PORT_PATH in libusb is 7
     std::string key; // stable across refreshes, for keeping a selection
+                     // (the serial; "adb:<serial>" for Link::adb)
+    std::string state; // Link::adb: the adb server's state, "device" when usable
 };
 
 // The ADB Bridge (see Device::start_adb_bridge()). The n-th connected device
@@ -42,6 +54,13 @@ struct AdbBridgeOptions {
 class Session {
   public:
     explicit Session(EventSink* sink = nullptr);
+
+    // Where libadbhid finds the adb server. Takes effect at the next refresh;
+    // not while connected.
+    void set_adb_server(AdbServer server) { adb_server_ = std::move(server); }
+    // Whether refresh() also lists phones through the adb server (off by
+    // default). Off, only AOA devices are listed and adb is never contacted.
+    void set_adb_enabled(const bool enabled) noexcept { adb_enabled_ = enabled; }
     ~Session();
 
     Session(const Session&) = delete;
@@ -49,7 +68,10 @@ class Session {
     Session(Session&&) = delete;
     Session& operator=(Session&&) = delete;
 
-    // Lists AOA-capable devices. Not allowed while connected.
+    // Lists AOA-capable devices and, when enabled, the phones the adb server
+    // lists. One of the two failing is reported through the sink and the other
+    // still listed; false only when neither could be searched. Not allowed
+    // while connected.
     bool refresh(std::vector<DeviceEntry>& devices, std::string& error);
 
     // Opens the given entries of the last refresh, with one ProfileSetup per
@@ -79,14 +101,25 @@ class Session {
 
   private:
     bool ensure_context(std::string& error);
+    bool ensure_adb_context(std::string& error);
+    bool refresh_aoa(std::vector<DeviceEntry>& devices, std::string& error);
+    bool refresh_adb(std::vector<DeviceEntry>& devices, std::string& error);
     void note(Severity severity, const std::string& text) const;
 
     EventSink* sink_;
     Context context_;
     aoahid_discovery* discovery_{};
     // The discovery index and key of each listed DeviceEntry.
-    std::vector<size_t> listed_;
+    struct Listed {
+        Link link;
+        size_t index;
+    };
+    std::vector<Listed> listed_;
     std::vector<std::string> listed_keys_;
+    AdbServer adb_server_;
+    bool adb_enabled_{};
+    AdbContext adb_context_;
+    adbhid_discovery* adb_discovery_{};
     DeviceGroup group_;
 };
 
