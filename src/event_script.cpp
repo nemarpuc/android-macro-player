@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-#include "aoahid_player/event_script.hpp"
+#include "android_macro_player/event_script.hpp"
 
-#include "aoahid_player/device_group.hpp"
-#include "aoahid_player/key_names.hpp"
-#include "aoahid_player/paths.hpp"
+#include "android_macro_player/device_group.hpp"
+#include "android_macro_player/key_names.hpp"
+#include "android_macro_player/paths.hpp"
 
 #include <algorithm>
 #include <cerrno>

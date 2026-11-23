@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "aoahid_player/session.hpp"
-#include "aoahid_player/spec_builder.hpp"
+#include "android_macro_player/session.hpp"
+#include "android_macro_player/spec_builder.hpp"
 
 namespace aoap::cli {
 

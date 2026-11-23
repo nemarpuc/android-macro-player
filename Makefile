@@ -22,7 +22,7 @@ ifneq ($(strip $(AOAHID_PREFIX)),)
 CMAKE_CONFIGURE += -DCMAKE_PREFIX_PATH=$(AOAHID_PREFIX)
 endif
 
-GUI_BIN := $(BUILD_DIR)/out/Release/aoahid_player_gui
+GUI_BIN := $(BUILD_DIR)/out/Release/android_macro_player_gui
 
 .PHONY: all build configure test run clean help
 

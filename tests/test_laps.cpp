@@ -3,8 +3,8 @@
 // lap_layout(), and state_at().
 #include "doctest.h"
 
-#include "aoahid_player/event_script.hpp"
-#include "aoahid_player/input_state.hpp"
+#include "android_macro_player/event_script.hpp"
+#include "android_macro_player/input_state.hpp"
 
 #include <cstdint>
 #include <cstdlib>
@@ -31,7 +31,7 @@ constexpr int64_t ms = 1'000'000;
 aoap::EventScript load_text(const std::string& text) {
     const std::filesystem::path path =
         std::filesystem::temp_directory_path() /
-        ("aoahid_player_test_laps_" + std::to_string(::rand()) + ".csv");
+        ("android_macro_player_test_laps_" + std::to_string(::rand()) + ".csv");
     {
         std::ofstream out(path, std::ios::binary);
         out << text;

@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Only the [latest release](https://github.com/nemarpuc/aoahid_player/releases/latest)
+Only the [latest release](https://github.com/nemarpuc/android-macro-player/releases/latest)
 receives security fixes. Before 1.0.0 a fix may come with a change of the minor
 number.
 
@@ -26,5 +26,5 @@ number.
 ## Reporting a Vulnerability
 
 Report vulnerabilities privately through the repository's
-[GitHub Security Advisories form](https://github.com/nemarpuc/aoahid_player/security/advisories/new).
+[GitHub Security Advisories form](https://github.com/nemarpuc/android-macro-player/security/advisories/new).
 Do not put device serial numbers, ADB keys, or recordings that hold real input in a public issue.

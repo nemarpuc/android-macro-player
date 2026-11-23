@@ -105,7 +105,7 @@ struct UhidSetup {
     UhidDevice device;
     std::array<UhidProfile, profile_count> profiles;
 
-    UhidSetup(); // names each HID "aoahid_player <profile>"
+    UhidSetup(); // names each HID "android-macro-player <profile>"
     bool operator==(const UhidSetup&) const = default;
 };
 

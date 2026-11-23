@@ -3,8 +3,8 @@
 // conversion, comment/BOM handling) and batch_key().
 #include "doctest.h"
 
-#include "aoahid_player/device.hpp"
-#include "aoahid_player/event_script.hpp"
+#include "android_macro_player/device.hpp"
+#include "android_macro_player/event_script.hpp"
 
 #include <ostream>
 #include <cstdio>
@@ -20,7 +20,7 @@ namespace {
 std::string write_temp_csv(const std::string& name, const std::string& content) {
     const std::filesystem::path path =
         std::filesystem::temp_directory_path() /
-        ("aoahid_player_test_" + name + "_" + std::to_string(::rand()) + ".csv");
+        ("android_macro_player_test_" + name + "_" + std::to_string(::rand()) + ".csv");
     std::ofstream out(path, std::ios::binary);
     out << content;
     out.close();
@@ -584,7 +584,7 @@ TEST_CASE("Directive words and options ignore case") {
 TEST_CASE("The example script that ships with the program loads") {
     aoap::EventScript script;
     std::string error;
-    REQUIRE_MESSAGE(script.load(AOAHID_PLAYER_CSV_DIR "/example.csv", error), error);
+    REQUIRE_MESSAGE(script.load(ANDROID_MACRO_PLAYER_CSV_DIR "/example.csv", error), error);
     CHECK(script.rows.size() == 19);
     CHECK(script.lap_blocks == 2);
 }

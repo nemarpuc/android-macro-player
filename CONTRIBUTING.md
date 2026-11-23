@@ -1,13 +1,13 @@
 # Contributing
 
-Use the [issue tracker](https://github.com/nemarpuc/aoahid_player/issues) for
+Use the [issue tracker](https://github.com/nemarpuc/android-macro-player/issues) for
 proposed changes and submit patches through
-[pull requests](https://github.com/nemarpuc/aoahid_player/pulls).
+[pull requests](https://github.com/nemarpuc/android-macro-player/pulls).
 
 ## Where things are
 
-- `src/`, `include/`: `aoahid_player_core`, the engine with no console I/O. It reports through `EventSink`.
-- `apps/`: the three programs (`aoahid_player_gui`, `aoa_touch`, `aoa_record`).
+- `src/`, `include/`: `android_macro_player_core`, the engine with no console I/O. It reports through `EventSink`.
+- `apps/`: the three programs (`android_macro_player_gui`, `aoa_touch`, `aoa_record`).
 - `tests/`: unit tests (doctest, vendored under `tests/third_party/`).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the core, the GUI's threads, how time is kept.
 - [docs/CROSS_REPO.md](docs/CROSS_REPO.md): what crosses the boundary to libaoahid and
@@ -27,7 +27,7 @@ ctest --test-dir build --output-on-failure -C Release
 On Linux, `make AOAHID_PREFIX=/path/to/libaoahid` and `make test` do the same.
 [docs/BUILDING.md](docs/BUILDING.md) lists the
 requirements (the GUI needs network access at configure time for its pinned dependencies,
-or `-DAOAHID_PLAYER_BUILD_GUI=OFF`). The tests need no phone.
+or `-DANDROID_MACRO_PLAYER_BUILD_GUI=OFF`). The tests need no phone.
 
 ## Style
 

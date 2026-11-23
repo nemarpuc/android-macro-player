@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 //
-// aoa_record — command-line front end for aoahid_player_core's Recorder:
+// aoa_record — command-line front end for android_macro_player_core's Recorder:
 // `adb shell getevent -lt` in, player-compatible CSV rows out, saved in the
 // shared csv/ folder by default.
 
 #include "cli_options.hpp"
 
-#include "aoahid_player/events.hpp"
-#include "aoahid_player/recorder.hpp"
+#include "android_macro_player/events.hpp"
+#include "android_macro_player/recorder.hpp"
 
 #include <atomic>
 #include <csignal>

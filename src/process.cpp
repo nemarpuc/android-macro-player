@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-#include "aoahid_player/process.hpp"
+#include "android_macro_player/process.hpp"
 
-#include "aoahid_player/timing.hpp"
+#include "android_macro_player/timing.hpp"
 
 #include <algorithm>
 #include <cstring>

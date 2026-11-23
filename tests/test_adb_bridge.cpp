@@ -5,8 +5,8 @@
 // here touches USB or runs adb.
 #include "doctest.h"
 
-#include "aoahid_player/adb.hpp"
-#include "aoahid_player/device.hpp"
+#include "android_macro_player/adb.hpp"
+#include "android_macro_player/device.hpp"
 
 #include <aoahid_adb_proxy.h>
 

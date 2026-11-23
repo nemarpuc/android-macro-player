@@ -8,7 +8,7 @@
 
 #include "doctest.h"
 
-#include "aoahid_player/spec_builder.hpp"
+#include "android_macro_player/spec_builder.hpp"
 
 using aoap::spec_detail::axis_is_unipolar;
 using aoap::spec_detail::unsigned_bits;

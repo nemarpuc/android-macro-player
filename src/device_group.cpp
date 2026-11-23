@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-#include "aoahid_player/device_group.hpp"
+#include "android_macro_player/device_group.hpp"
 
-#include "aoahid_player/timing.hpp"
-#include "aoahid_player/waits.hpp"
+#include "android_macro_player/timing.hpp"
+#include "android_macro_player/waits.hpp"
 
 #include <iterator>
 #include <type_traits>

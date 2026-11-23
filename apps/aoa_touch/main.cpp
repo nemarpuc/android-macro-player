@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 //
 // aoa_touch — command-line front end. Device handling, scripts, and playback
-// all live in aoahid_player_core; this file only does the terminal parts:
+// all live in android_macro_player_core; this file only does the terminal parts:
 // numbered pickers, the "-> " offset prompt, and printing status.
 
 #include "cli_options.hpp"
 
-#include "aoahid_player/adb.hpp"
-#include "aoahid_player/event_script.hpp"
-#include "aoahid_player/events.hpp"
-#include "aoahid_player/input_state.hpp"
-#include "aoahid_player/paths.hpp"
-#include "aoahid_player/player.hpp"
-#include "aoahid_player/session.hpp"
-#include "aoahid_player/timing.hpp"
+#include "android_macro_player/adb.hpp"
+#include "android_macro_player/event_script.hpp"
+#include "android_macro_player/events.hpp"
+#include "android_macro_player/input_state.hpp"
+#include "android_macro_player/paths.hpp"
+#include "android_macro_player/player.hpp"
+#include "android_macro_player/session.hpp"
+#include "android_macro_player/timing.hpp"
 
 #include <atomic>
 #include <cmath>

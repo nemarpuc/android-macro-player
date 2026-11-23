@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// aoahid_player_gui — Dear ImGui front end. The window is redrawn only when
+// android_macro_player_gui — Dear ImGui front end. The window is redrawn only when
 // something happens (input, a worker finishing, a status change), so an idle
 // window costs no CPU; while playback or a recording is running it redraws at
 // a modest fixed rate to animate progress.
@@ -8,7 +8,7 @@
 #include "app.hpp"
 #include "theme.hpp"
 
-#include "aoahid_player/timing.hpp"
+#include "android_macro_player/timing.hpp"
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -55,9 +55,9 @@ void fatal(const std::string& text) {
     const int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
     std::wstring wide(static_cast<size_t>(std::max(length, 1)), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, wide.data(), length);
-    MessageBoxW(nullptr, wide.c_str(), L"AOA HID Player", MB_OK | MB_ICONERROR);
+    MessageBoxW(nullptr, wide.c_str(), L"Android Macro Player", MB_OK | MB_ICONERROR);
 #else
-    std::fprintf(stderr, "aoahid_player_gui: %s\n", text.c_str());
+    std::fprintf(stderr, "android_macro_player_gui: %s\n", text.c_str());
 #endif
 }
 
@@ -241,7 +241,7 @@ int run() {
         height = startup_settings.window_height;
     }
 
-    GLFWwindow* window = glfwCreateWindow(width, height, "AOA HID Player", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(width, height, "Android Macro Player", nullptr, nullptr);
     if (window == nullptr) {
         fatal("The window could not be created. OpenGL 3.0 or newer is required; updating the "
               "graphics driver usually fixes this." +

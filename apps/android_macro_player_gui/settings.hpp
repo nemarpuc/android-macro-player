@@ -4,8 +4,8 @@
 #include <array>
 #include <aoahid.h>
 
-#include "aoahid_player/device.hpp"
-#include "aoahid_player/uhid_setup.hpp"
+#include "android_macro_player/device.hpp"
+#include "android_macro_player/uhid_setup.hpp"
 
 #include <filesystem>
 #include <map>
@@ -190,7 +190,7 @@ struct Settings {
     bool operator==(const Settings&) const = default;
 };
 
-// aoahid_player_gui.ini next to the executable, so the folder stays portable.
+// android_macro_player_gui.ini next to the executable, so the folder stays portable.
 std::filesystem::path settings_path();
 
 // A missing file gives the defaults. A value that cannot be read or is out

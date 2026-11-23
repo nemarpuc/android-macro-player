@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "playlist.hpp"
 
-#include "aoahid_player/paths.hpp"
+#include "android_macro_player/paths.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -112,7 +112,7 @@ bool save_playlist(const Playlist& playlist, std::string& error) {
     std::error_code code;
     std::filesystem::create_directories(playlist_directory(), code);
     std::ostringstream text;
-    text << "# AOA HID Player playlist, saved automatically.\n";
+    text << "# Android Macro Player playlist, saved automatically.\n";
     text << "loops = " << playlist.loops << '\n';
     text << "time_limit_minutes = " << playlist.time_limit_minutes << '\n';
     for (const Playlist::Entry& entry : playlist.entries)

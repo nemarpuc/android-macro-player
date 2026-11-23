@@ -2,9 +2,9 @@
 #include "settings.hpp"
 #include "uhid_settings.hpp"
 
-#include "aoahid_player/paths.hpp"
-#include "aoahid_player/player.hpp"
-#include "aoahid_player/spec_builder.hpp"
+#include "android_macro_player/paths.hpp"
+#include "android_macro_player/player.hpp"
+#include "android_macro_player/spec_builder.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -484,7 +484,7 @@ float nearest_ui_scale(const float scale) {
 }
 
 std::filesystem::path settings_path() {
-    return aoap::utf8_path(aoap::executable_directory()) / "aoahid_player_gui.ini";
+    return aoap::utf8_path(aoap::executable_directory()) / "android_macro_player_gui.ini";
 }
 
 Settings load_settings(const std::filesystem::path& path) {
@@ -501,7 +501,7 @@ bool save_settings(const std::filesystem::path& path, const Settings& settings,
                    std::string& error) {
     std::ostringstream out;
     char hex[8];
-    out << "# AOA HID Player settings, saved automatically. Delete this file to reset.\n";
+    out << "# Android Macro Player settings, saved automatically. Delete this file to reset.\n";
     for (const auto& [device, port] : settings.adb_ports)
         if (!one_line(device).empty())
             out << "adb_bridge.port." << device << " = " << port << '\n';
@@ -637,7 +637,7 @@ bool save_theme(const std::string& name, const Settings& settings, std::string& 
     std::error_code code;
     std::filesystem::create_directories(theme_directory(), code);
     std::ostringstream out;
-    out << "# AOA HID Player look preset.\n";
+    out << "# Android Macro Player look preset.\n";
     write_look(out, settings);
     return write_file(theme_file(name), out.str(), error);
 }

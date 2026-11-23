@@ -3,8 +3,8 @@
 // tests/fake_adbd/fake_adbd.py, started by run_adb_link_check.py, which also
 // reads what the fake agent saw). Prints "OK" and exits 0 when every step
 // worked. Usage: adb_link_check <port>
-#include "aoahid_player/device_group.hpp"
-#include "aoahid_player/session.hpp"
+#include "android_macro_player/device_group.hpp"
+#include "android_macro_player/session.hpp"
 
 #include <cstdio>
 #include <cstdlib>

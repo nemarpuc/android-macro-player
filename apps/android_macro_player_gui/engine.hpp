@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include "aoahid_player/event_script.hpp"
-#include "aoahid_player/events.hpp"
-#include "aoahid_player/input_state.hpp"
-#include "aoahid_player/player.hpp"
-#include "aoahid_player/session.hpp"
+#include "android_macro_player/event_script.hpp"
+#include "android_macro_player/events.hpp"
+#include "android_macro_player/input_state.hpp"
+#include "android_macro_player/player.hpp"
+#include "android_macro_player/session.hpp"
 
 #include <array>
 #include <atomic>

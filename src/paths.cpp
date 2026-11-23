@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "aoahid_player/paths.hpp"
+#include "android_macro_player/paths.hpp"
 
 #include <algorithm>
 #include <system_error>

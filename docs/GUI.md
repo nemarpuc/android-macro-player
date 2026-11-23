@@ -1,7 +1,7 @@
 # The GUI
 
-Start `aoahid_player_gui`. The settings are saved to
-`aoahid_player_gui.ini` next to the program whenever you finish changing them,
+Start `android_macro_player_gui`. The settings are saved to
+`android_macro_player_gui.ini` next to the program whenever you finish changing them,
 and restored at the next start; delete the file to go back to the defaults.
 If the folder is read-only, changes last until the app closes. Each device's
 HIDs and their settings are kept in a section of their own, `[device <serial>]`

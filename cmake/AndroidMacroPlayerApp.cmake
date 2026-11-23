@@ -3,7 +3,7 @@
 # The runtime files of one imported library (and the libusb runtime libaoahid's
 # package bundles) that sit next to it: `target` is aoahid::aoahid or
 # adbhid::adbhid and the rest the shared object file patterns.
-function(_aoahid_player_library_files out_var target)
+function(_android_macro_player_library_files out_var target)
   set(files "")
   get_target_property(type ${target} TYPE)
   if(type STREQUAL "SHARED_LIBRARY")
@@ -31,32 +31,32 @@ function(_aoahid_player_library_files out_var target)
   set(${out_var} "${files}" PARENT_SCOPE)
 endfunction()
 
-function(_aoahid_player_runtime_files out_var)
-  _aoahid_player_library_files(aoa_files aoahid::aoahid "libaoahid.so.*" "libusb-1.0.so.*")
-  _aoahid_player_library_files(adb_files adbhid::adbhid "libadbhid.so.*")
+function(_android_macro_player_runtime_files out_var)
+  _android_macro_player_library_files(aoa_files aoahid::aoahid "libaoahid.so.*" "libusb-1.0.so.*")
+  _android_macro_player_library_files(adb_files adbhid::adbhid "libadbhid.so.*")
   set(${out_var} ${aoa_files} ${adb_files} PARENT_SCOPE)
 endfunction()
 
-_aoahid_player_runtime_files(AOAHID_PLAYER_RUNTIME_FILES)
+_android_macro_player_runtime_files(ANDROID_MACRO_PLAYER_RUNTIME_FILES)
 
 # Build tree: example scripts, and on Windows the DLLs, next to the programs,
 # so they run straight from out/<config>.
-file(GLOB AOAHID_PLAYER_CSV_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/csv/*.csv")
+file(GLOB ANDROID_MACRO_PLAYER_CSV_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/csv/*.csv")
 set(_stage_commands
-  COMMAND ${CMAKE_COMMAND} -E make_directory "${AOAHID_PLAYER_OUTPUT_DIR}/csv")
-if(AOAHID_PLAYER_CSV_FILES)
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${ANDROID_MACRO_PLAYER_OUTPUT_DIR}/csv")
+if(ANDROID_MACRO_PLAYER_CSV_FILES)
   list(APPEND _stage_commands
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${AOAHID_PLAYER_CSV_FILES}
-            "${AOAHID_PLAYER_OUTPUT_DIR}/csv")
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ANDROID_MACRO_PLAYER_CSV_FILES}
+            "${ANDROID_MACRO_PLAYER_OUTPUT_DIR}/csv")
 endif()
-if(WIN32 AND AOAHID_PLAYER_RUNTIME_FILES)
+if(WIN32 AND ANDROID_MACRO_PLAYER_RUNTIME_FILES)
   list(APPEND _stage_commands
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${AOAHID_PLAYER_RUNTIME_FILES}
-            "${AOAHID_PLAYER_OUTPUT_DIR}")
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ANDROID_MACRO_PLAYER_RUNTIME_FILES}
+            "${ANDROID_MACRO_PLAYER_OUTPUT_DIR}")
 endif()
-add_custom_target(aoahid_player_stage ${_stage_commands} VERBATIM)
+add_custom_target(android_macro_player_stage ${_stage_commands} VERBATIM)
 
-function(aoahid_player_add_app target)
+function(android_macro_player_add_app target)
   if(MSVC)
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/cmake/utf8.manifest")
   endif()
@@ -64,19 +64,19 @@ function(aoahid_player_add_app target)
     # Installed programs find libaoahid, libadbhid and libusb in their own folder.
     set_target_properties(${target} PROPERTIES INSTALL_RPATH "$ORIGIN")
   endif()
-  add_dependencies(${target} aoahid_player_stage)
+  add_dependencies(${target} android_macro_player_stage)
   install(TARGETS ${target} RUNTIME DESTINATION . COMPONENT runtime)
 endfunction()
 
-function(aoahid_player_install_runtime)
-  if(NOT AOAHID_PLAYER_BUNDLE_RUNTIME)
+function(android_macro_player_install_runtime)
+  if(NOT ANDROID_MACRO_PLAYER_BUNDLE_RUNTIME)
     return()
   endif()
-  if(AOAHID_PLAYER_RUNTIME_FILES)
+  if(ANDROID_MACRO_PLAYER_RUNTIME_FILES)
     # file(INSTALL) keeps the .so version symlinks as symlinks.
-    install(FILES ${AOAHID_PLAYER_RUNTIME_FILES} DESTINATION . COMPONENT runtime)
+    install(FILES ${ANDROID_MACRO_PLAYER_RUNTIME_FILES} DESTINATION . COMPONENT runtime)
   else()
-    message(STATUS "aoahid-player: no shared libaoahid runtime found to bundle")
+    message(STATUS "android-macro-player: no shared libaoahid runtime found to bundle")
   endif()
 
   # libaoahid's own notices, including libusb's LGPL text and source archive,

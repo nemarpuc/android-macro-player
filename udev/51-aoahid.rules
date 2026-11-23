@@ -1,4 +1,4 @@
-# udev rules for aoahid-player, the same as libaoahid's.
+# udev rules for android-macro-player, the same as libaoahid's.
 #
 # The programs open the phone in its current USB mode, where it keeps its own
 # manufacturer vendor and product IDs (a Samsung phone is 04e8:xxxx, for

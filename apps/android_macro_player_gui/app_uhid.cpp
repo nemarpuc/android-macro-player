@@ -12,8 +12,8 @@
 #include "theme.hpp"
 #include "uhid_settings.hpp"
 
-#include "aoahid_player/device.hpp"
-#include "aoahid_player/uhid_setup.hpp"
+#include "android_macro_player/device.hpp"
+#include "android_macro_player/uhid_setup.hpp"
 
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>

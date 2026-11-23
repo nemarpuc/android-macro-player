@@ -7,7 +7,7 @@
 #include "backdrop.hpp"
 #include "theme.hpp"
 
-#include "aoahid_player/paths.hpp"
+#include "android_macro_player/paths.hpp"
 
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>

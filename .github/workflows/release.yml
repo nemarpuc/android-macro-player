@@ -25,7 +25,7 @@ concurrency:
 
 env:
   # Binaries link libaoahid from its own GitHub Release. Pin the tag so a
-  # tagged aoahid-player build stays reproducible; "latest" would silently
+  # tagged android-macro-player build stays reproducible; "latest" would silently
   # change what the released binaries link against.
   AOAHID_REPOSITORY: nemarpuc/libaoahid
   AOAHID_TAG: v0.2.3
@@ -242,7 +242,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name="aoahid-player-${{ steps.version.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch }}"
+          name="android-macro-player-${{ steps.version.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch }}"
           stage="$PWD/stage/$name"
           rm -rf "$stage"
           # The runtime component is exactly the archive: every program next
@@ -267,7 +267,7 @@ jobs:
           fi
 
           missing=0
-          for required in "aoa_touch$exe" "aoa_record$exe" "aoahid_player_gui$exe" \
+          for required in "aoa_touch$exe" "aoa_record$exe" "android_macro_player_gui$exe" \
                           README.md LICENSE csv/example.csv docs/GUI.md \
                           third-party/libaoahid/LICENSE third-party/libaoahid/NOTICE \
                           third-party/libaoahid/THIRD_PARTY_NOTICES.md \
@@ -336,11 +336,11 @@ jobs:
             grep -q "broken.csv:1" /tmp/out.txt
             # The GUI must start and keep running; 124 means timeout stopped it.
             set +e
-            timeout 5 xvfb-run -a ./aoahid_player_gui
+            timeout 5 xvfb-run -a ./android_macro_player_gui
             status=$?
             set -e
             if [ "$status" -ne 124 ]; then
-              echo "::error::aoahid_player_gui exited early with status $status"
+              echo "::error::android_macro_player_gui exited early with status $status"
               exit 1
             fi
           else
@@ -367,8 +367,8 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: aoahid-player-${{ matrix.platform }}-${{ matrix.arch }}
-          path: aoahid-player-*.${{ matrix.archive_ext }}
+          name: android-macro-player-${{ matrix.platform }}-${{ matrix.arch }}
+          path: android-macro-player-*.${{ matrix.archive_ext }}
           if-no-files-found: error
           retention-days: 7
           # The archive is already compressed. Deflating it again can put the
@@ -392,12 +392,12 @@ jobs:
       - name: List what will be published
         run: ls -l dist
       - name: Checksums
-        run: cd dist && sha256sum aoahid-player-* > SHA256SUMS
+        run: cd dist && sha256sum android-macro-player-* > SHA256SUMS
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/aoahid-player-*
+            dist/android-macro-player-*
             dist/SHA256SUMS
           generate_release_notes: true
           fail_on_unmatched_files: true

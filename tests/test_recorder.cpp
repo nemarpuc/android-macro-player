@@ -3,8 +3,8 @@
 // --coords spellings; the adb side of the recorder needs a phone.
 #include "doctest.h"
 
-#include "aoahid_player/event_script.hpp"
-#include "aoahid_player/recorder.hpp"
+#include "android_macro_player/event_script.hpp"
+#include "android_macro_player/recorder.hpp"
 
 #include <cstdlib>
 #include <filesystem>
@@ -75,7 +75,7 @@ TEST_CASE("Recordings in both modes play back at the same place") {
 
         const std::filesystem::path path =
             std::filesystem::temp_directory_path() /
-            ("aoahid_player_test_record_" + std::to_string(::rand()) + ".csv");
+            ("android_macro_player_test_record_" + std::to_string(::rand()) + ".csv");
         {
             std::ofstream out(path, std::ios::binary);
             out << text;
@@ -105,7 +105,7 @@ TEST_CASE("A position slightly past the panel range is kept inside the file's ra
 
     const std::filesystem::path path =
         std::filesystem::temp_directory_path() /
-        ("aoahid_player_test_clamp_" + std::to_string(::rand()) + ".csv");
+        ("android_macro_player_test_clamp_" + std::to_string(::rand()) + ".csv");
     {
         std::ofstream out(path, std::ios::binary);
         out << text;
@@ -118,7 +118,7 @@ TEST_CASE("A position slightly past the panel range is kept inside the file's ra
 
 TEST_CASE("A recording only replaces an existing script once it holds rows") {
     const std::filesystem::path path =
-        std::filesystem::temp_directory_path() / "aoahid_player_test_commit.csv";
+        std::filesystem::temp_directory_path() / "android_macro_player_test_commit.csv";
     const std::string target = path.string();
     const std::string partial = aoap::partial_record_path(target);
     const auto write = [](const std::string& file, const char* text) {

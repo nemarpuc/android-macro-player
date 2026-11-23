@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-#include "aoahid_player/session.hpp"
+#include "android_macro_player/session.hpp"
 
-#include "aoahid_player/timing.hpp"
+#include "android_macro_player/timing.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -209,9 +209,9 @@ bool Session::accessory(const std::vector<size_t>& selection, std::string& error
 
         aoahid_accessory_options opt{};
         aoahid_accessory_options_init(&opt);
-        opt.strings.manufacturer = "aoahid_player";
-        opt.strings.model = "aoahid_player";
-        opt.strings.description = "aoahid_player accessory mode";
+        opt.strings.manufacturer = "android-macro-player";
+        opt.strings.model = "android-macro-player";
+        opt.strings.description = "android-macro-player accessory mode";
 
         const aoahid_result res =
             aoahid_accessory_start(context_.native_handle(), info, &opt, accessory_timeout_ms);

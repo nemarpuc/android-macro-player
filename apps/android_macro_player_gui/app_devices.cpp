@@ -8,7 +8,7 @@
 #include "app_common.hpp"
 #include "theme.hpp"
 
-#include "aoahid_player/device.hpp"
+#include "android_macro_player/device.hpp"
 
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>

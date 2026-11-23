@@ -23,7 +23,7 @@
   GLFW, and nativefiledialog-extended are linked statically, cpp-httplib is
   header-only. To build offline, pass
   `-DFETCHCONTENT_SOURCE_DIR_IMGUI=<dir> -DFETCHCONTENT_SOURCE_DIR_GLFW=<dir> -DFETCHCONTENT_SOURCE_DIR_HTTPLIB=<dir> -DFETCHCONTENT_SOURCE_DIR_NFD=<dir>`
-  pointing at local copies of those releases, or `-DAOAHID_PLAYER_BUILD_GUI=OFF`.
+  pointing at local copies of those releases, or `-DANDROID_MACRO_PLAYER_BUILD_GUI=OFF`.
 
 ## Build
 
@@ -46,11 +46,11 @@ on Windows, the libaoahid DLLs), so it runs straight from there. To lay out
 the same folder the release archive contains:
 
 ```sh
-cmake --install build --config Release --component runtime --prefix aoahid-player
+cmake --install build --config Release --component runtime --prefix android-macro-player
 ```
 
-Options: `AOAHID_PLAYER_BUILD_GUI` (default `ON`) and
-`AOAHID_PLAYER_BUNDLE_RUNTIME` (default `ON`: install libaoahid, libusb and,
+Options: `ANDROID_MACRO_PLAYER_BUILD_GUI` (default `ON`) and
+`ANDROID_MACRO_PLAYER_BUNDLE_RUNTIME` (default `ON`: install libaoahid, libusb and,
 with MSVC, the C++ runtime next to the programs).
 
 ## Getting libaoahid
@@ -94,7 +94,7 @@ matching libusb runtime.
 ctest --test-dir build --output-on-failure -C Release
 ```
 
-With `-DAOAHID_PLAYER_FAKE_ADBD=<libadbhid>/tests/fake_adbd/fake_adbd.py` the
+With `-DANDROID_MACRO_PLAYER_FAKE_ADBD=<libadbhid>/tests/fake_adbd/fake_adbd.py` the
 `adb_link_check` test also runs: it drives a Session through the adb link
 against libadbhid's fake adb server and checks the identity each HID was made
 with, the reports it got, and that renaming one HID registers only that one.

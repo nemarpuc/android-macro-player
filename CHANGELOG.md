@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to aoahid_player are recorded here.
+All notable changes to android-macro-player are recorded here.
 
 ## Unreleased
 

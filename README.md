@@ -1,6 +1,6 @@
-# aoahid-player
+# android-macro-player
 
-[![ci](https://github.com/nemarpuc/aoahid_player/actions/workflows/ci.yml/badge.svg)](https://github.com/nemarpuc/aoahid_player/actions/workflows/ci.yml)
+[![ci](https://github.com/nemarpuc/android-macro-player/actions/workflows/ci.yml/badge.svg)](https://github.com/nemarpuc/android-macro-player/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Plays scripted touch, mouse, keyboard, gamepad, pen, and digitizer input to Android
@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/87f32f5a-7501-4257-b0ac-dbac69ed97b7
 
 There are three programs, all built on one shared engine:
 
-- `aoahid_player_gui` — a desktop app for connecting, playing, seeking, and
+- `android_macro_player_gui` — a desktop app for connecting, playing, seeking, and
   recording.
 - `aoa_touch` — the command-line player.
 - `aoa_record` — the command-line recorder.
@@ -35,13 +35,13 @@ tested on hardware yet.
 
 ## Download
 
-Each [release](https://github.com/nemarpuc/aoahid_player/releases) has one
+Each [release](https://github.com/nemarpuc/android-macro-player/releases) has one
 archive per platform and CPU (`linux-x86_64`, `linux-aarch64`,
 `windows-x86_64`, `windows-arm64`) with everything in a single folder:
 
 ```
-aoahid-player-<version>-<platform>-<cpu>/
-  aoahid_player_gui[.exe]   aoa_touch[.exe]   aoa_record[.exe]
+android-macro-player-<version>-<platform>-<cpu>/
+  android_macro_player_gui[.exe]   aoa_touch[.exe]   aoa_record[.exe]
   libaoahid + libusb runtime (.so / .dll)
   MSVC runtime DLLs (Windows only)
   csv/            scripts; recordings are saved here
@@ -92,7 +92,7 @@ one phone instead, for systems without logind.
 | [docs/CONTROL_API.md](docs/CONTROL_API.md) | The local HTTP API for driving the phone from another program |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Driver problems (Samsung on Windows) and known limitations |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building from source, getting libaoahid, testing |
-| [docs/LIBRARY.md](docs/LIBRARY.md) | Using `aoahid_player_core` in your own program |
+| [docs/LIBRARY.md](docs/LIBRARY.md) | Using `android_macro_player_core` in your own program |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | For contributors: the core, the GUI's threads, how time is kept |
 | [docs/CROSS_REPO.md](docs/CROSS_REPO.md) | For contributors: the boundaries to libaoahid and aoahid_adb_proxy, version pins, release order |
 

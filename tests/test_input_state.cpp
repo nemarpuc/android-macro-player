@@ -3,7 +3,7 @@
 // pause and to rebuild the held state at a seek target.
 #include "doctest.h"
 
-#include "aoahid_player/input_state.hpp"
+#include "android_macro_player/input_state.hpp"
 
 #include <ostream>
 #include <string>

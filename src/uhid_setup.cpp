@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-#include "aoahid_player/uhid_setup.hpp"
+#include "android_macro_player/uhid_setup.hpp"
 
-#include "aoahid_player/api.hpp"
+#include "android_macro_player/api.hpp"
 
 namespace aoap {
 
@@ -36,7 +36,7 @@ UhidDevice::UhidDevice() {
 UhidSetup::UhidSetup() {
     for (size_t index = 0; index < profile_count; ++index)
         profiles[index].identity.name =
-            std::string("aoahid_player ") + profile_name(static_cast<Profile>(index));
+            std::string("android-macro-player ") + profile_name(static_cast<Profile>(index));
 }
 
 namespace {

@@ -66,7 +66,7 @@ set(NFD_INSTALL OFF CACHE BOOL "" FORCE)
 set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
 FetchContent_MakeAvailable(nfd)
 
-add_library(aoahid_player_imgui STATIC
+add_library(android_macro_player_imgui STATIC
   "${imgui_dir}/imgui.cpp"
   "${imgui_dir}/imgui_draw.cpp"
   "${imgui_dir}/imgui_tables.cpp"
@@ -75,14 +75,14 @@ add_library(aoahid_player_imgui STATIC
   "${imgui_dir}/backends/imgui_impl_glfw.cpp"
   "${imgui_dir}/backends/imgui_impl_opengl3.cpp"
 )
-target_include_directories(aoahid_player_imgui PUBLIC "${imgui_dir}" "${imgui_dir}/backends")
-target_compile_definitions(aoahid_player_imgui PUBLIC
+target_include_directories(android_macro_player_imgui PUBLIC "${imgui_dir}" "${imgui_dir}/backends")
+target_compile_definitions(android_macro_player_imgui PUBLIC
   IMGUI_DISABLE_OBSOLETE_FUNCTIONS
   IMGUI_DISABLE_DEMO_WINDOWS
   IMGUI_DISABLE_DEBUG_TOOLS
   GLFW_INCLUDE_NONE
 )
-target_link_libraries(aoahid_player_imgui PUBLIC glfw ${CMAKE_DL_LIBS})
+target_link_libraries(android_macro_player_imgui PUBLIC glfw ${CMAKE_DL_LIBS})
 
 # The UI font (Roboto Medium, Apache-2.0, shipped with Dear ImGui) is
 # compiled into the program.
@@ -91,13 +91,13 @@ set(font_cpp "${CMAKE_CURRENT_BINARY_DIR}/embedded_font.cpp")
 add_custom_command(
   OUTPUT "${font_cpp}"
   COMMAND "${CMAKE_COMMAND}" "-DINPUT=${font_source}" "-DOUTPUT=${font_cpp}"
-          -DSYMBOL=aoahid_player_font -P "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake"
+          -DSYMBOL=android_macro_player_font -P "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake"
   DEPENDS "${font_source}" "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake"
   COMMENT "Embedding Roboto-Medium.ttf"
   VERBATIM
 )
 
-add_executable(aoahid_player_gui WIN32
+add_executable(android_macro_player_gui WIN32
   main.cpp
   app.cpp
   app_adb.cpp
@@ -122,20 +122,20 @@ add_executable(aoahid_player_gui WIN32
   widgets.cpp
   "${font_cpp}"
 )
-target_include_directories(aoahid_player_gui PRIVATE
+target_include_directories(android_macro_player_gui PRIVATE
   "${PROJECT_SOURCE_DIR}/third_party/stb")
-target_link_libraries(aoahid_player_gui PRIVATE aoahid_player_core aoahid_player_imgui
+target_link_libraries(android_macro_player_gui PRIVATE android_macro_player_core android_macro_player_imgui
   httplib::httplib nfd::nfd)
-target_compile_definitions(aoahid_player_gui PRIVATE
-  AOAHID_PLAYER_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(android_macro_player_gui PRIVATE
+  ANDROID_MACRO_PLAYER_VERSION="${PROJECT_VERSION}")
 if(MSVC)
-  target_compile_options(aoahid_player_gui PRIVATE /W4)
+  target_compile_options(android_macro_player_gui PRIVATE /W4)
   # A GUI subsystem program that still starts at main().
-  target_link_options(aoahid_player_gui PRIVATE /ENTRY:mainCRTStartup)
+  target_link_options(android_macro_player_gui PRIVATE /ENTRY:mainCRTStartup)
 else()
-  target_compile_options(aoahid_player_gui PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
+  target_compile_options(android_macro_player_gui PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
 endif()
-aoahid_player_add_app(aoahid_player_gui)
+android_macro_player_add_app(android_macro_player_gui)
 
 install(FILES "${imgui_dir}/LICENSE.txt"
   DESTINATION third-party RENAME DearImGui-LICENSE.txt COMPONENT runtime)

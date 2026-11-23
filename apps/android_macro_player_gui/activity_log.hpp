@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include "aoahid_player/events.hpp"
+#include "android_macro_player/events.hpp"
 
 #include <cstdint>
 #include <deque>

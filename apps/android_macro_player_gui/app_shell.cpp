@@ -9,9 +9,9 @@
 #include "keymap.hpp"
 #include "theme.hpp"
 
-#include "aoahid_player/device.hpp"
-#include "aoahid_player/paths.hpp"
-#include "aoahid_player/timing.hpp"
+#include "android_macro_player/device.hpp"
+#include "android_macro_player/paths.hpp"
+#include "android_macro_player/timing.hpp"
 
 #include <GLFW/glfw3.h>
 
@@ -29,8 +29,8 @@
 #include <string_view>
 #include <utility>
 
-#ifndef AOAHID_PLAYER_VERSION
-#define AOAHID_PLAYER_VERSION "dev"
+#ifndef ANDROID_MACRO_PLAYER_VERSION
+#define ANDROID_MACRO_PLAYER_VERSION "dev"
 #endif
 
 namespace gui {
@@ -61,12 +61,12 @@ void App::draw_header() {
     const float size = px(30);
     ImGui::BeginGroup();
     ImGui::PushFont(nullptr, theme::font_title);
-    ImGui::TextUnformatted("AOA HID Player");
+    ImGui::TextUnformatted("Android Macro Player");
     ImGui::PopFont();
     ImGui::PushFont(nullptr, theme::font_small);
     ImGui::PushStyleColor(ImGuiCol_Text, theme::text_faint);
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() - px(5));
-    ImGui::TextUnformatted("Android Open Accessory input player  ·  v" AOAHID_PLAYER_VERSION);
+    ImGui::TextUnformatted("Android Open Accessory input player  ·  v" ANDROID_MACRO_PLAYER_VERSION);
     ImGui::PopStyleColor();
     ImGui::PopFont();
     ImGui::EndGroup();

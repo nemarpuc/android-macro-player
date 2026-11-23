@@ -1,8 +1,8 @@
 # The repositories
 
-aoahid_player is the top of a stack of three repositories. This page records
+android-macro-player is the top of a stack of three repositories. This page records
 what crosses each boundary, which values have to be kept in step by hand, and
-the order a change travels in. hid_share sits beside aoahid_player on the
+the order a change travels in. hid_share sits beside android-macro-player on the
 same two libraries and keeps its own copy of the proxy; it is not covered
 here.
 
@@ -11,24 +11,24 @@ here.
 ```text
 libaoahid          C++20 library, stable C ABI (aoahid.h): AOA 2.0 HID over libusb
   └─ aoahid_adb_proxy     C++11: serves the phone's ADB bulk interface on a local TCP port
-       └─ aoahid_player   C++20: scripted playback, recording, live control (GUI and CLIs)
+       └─ android-macro-player   C++20: scripted playback, recording, live control (GUI and CLIs)
 ```
 
 | Repository | Owns | Does not own |
 | --- | --- | --- |
 | libaoahid | USB access, AOA requests, HID descriptors, report state machines, the bulk Channel | Any product value: usages, ranges, widths, and target limits are caller inputs. |
 | aoahid_adb_proxy | ADB packet framing between TCP and the Channel | Device lifetime. It borrows the caller's `aoahid_device`. |
-| aoahid_player | Profile settings, the CSV format, timing, the adb tooling around a connection | USB or HID details. It calls the C API and the proxy's two functions. |
+| android-macro-player | Profile settings, the CSV format, timing, the adb tooling around a connection | USB or HID details. It calls the C API and the proxy's two functions. |
 
 ## How a script row becomes a USB transfer
 
 | Step | Where | Data |
 | --- | --- | --- |
-| Parse | `aoahid_player/src/event_script.cpp` | CSV text to an `EventPayload` variant plus `wait_ns`. |
-| Schedule | `aoahid_player/src/player.cpp` | The row's absolute deadline on the playback thread. |
-| Apply | `aoahid_player/src/device_group.cpp` | One `aoahid::` call per device, for example `touch(node, id, state, x, y, nullptr)`. |
+| Parse | `android_macro_player/src/event_script.cpp` | CSV text to an `EventPayload` variant plus `wait_ns`. |
+| Schedule | `android_macro_player/src/player.cpp` | The row's absolute deadline on the playback thread. |
+| Apply | `android_macro_player/src/device_group.cpp` | One `aoahid::` call per device, for example `touch(node, id, state, x, y, nullptr)`. |
 | State | libaoahid `src/profiles/state.cpp` | The Node's state changes; nothing is sent. |
-| Submit | `aoahid_player/src/device_group.cpp` | `aoahid_node_submit`, then `aoahid_node_submit_blocking` for each dirty Node. |
+| Submit | `android_macro_player/src/device_group.cpp` | `aoahid_node_submit`, then `aoahid_node_submit_blocking` for each dirty Node. |
 | Serialize | `libaoahid/src/profiles/state.cpp` | The input report, straight into a transfer pool slot. |
 | Transfer | `libaoahid/src/transport/transport.cpp` | AOA request 57 on endpoint 0. |
 
@@ -38,7 +38,7 @@ The ADB path is separate: adb's TCP connection to the tx and rx loops of
 
 ## What each boundary uses
 
-aoahid_player calls these libaoahid functions: `aoahid_context_create`,
+android-macro-player calls these libaoahid functions: `aoahid_context_create`,
 `aoahid_context_destroy_blocking`, `aoahid_discover`,
 `aoahid_discovery_count`, `aoahid_discovery_get`, `aoahid_discovery_destroy`,
 `aoahid_accessory_start`, `aoahid_device_open`, `aoahid_device_close`,
@@ -51,7 +51,7 @@ profile calls through the `aoahid::` forwarders in `aoahid.hpp`.
 aoahid_adb_proxy calls four: `aoahid_channel_open`, `aoahid_channel_read`,
 `aoahid_channel_write`, `aoahid_channel_close`.
 
-aoahid_player calls two proxy functions: `aoahid_adb_proxy_start` and
+android-macro-player calls two proxy functions: `aoahid_adb_proxy_start` and
 `aoahid_adb_proxy_stop`.
 
 ## Assumptions that cross a boundary
@@ -61,31 +61,31 @@ one side has to be made on the other.
 
 | Assumption | Relied on in | Provided by |
 | --- | --- | --- |
-| Every call on one Context comes from one thread at a time. | The whole core; the GUI funnels calls through one worker (`aoahid_player/apps/aoahid_player_gui/engine.cpp`). | libaoahid's header contract. |
-| The Context is in internal-thread mode. | The proxy reads and writes the Channel from two threads. | `aoahid_player/src/context.cpp` |
-| The proxy is stopped before the Device is closed. | The proxy's Channel must not be closed while its threads run. | `aoahid_player/src/device.cpp` |
-| Input starts no sooner than about 100 ms after `aoahid_node_open`. | Android registers the HID device asynchronously; an earlier report is refused. | `aoahid_player/src/session.cpp` |
+| Every call on one Context comes from one thread at a time. | The whole core; the GUI funnels calls through one worker (`android_macro_player/apps/android_macro_player_gui/engine.cpp`). | libaoahid's header contract. |
+| The Context is in internal-thread mode. | The proxy reads and writes the Channel from two threads. | `android_macro_player/src/context.cpp` |
+| The proxy is stopped before the Device is closed. | The proxy's Channel must not be closed while its threads run. | `android_macro_player/src/device.cpp` |
+| Input starts no sooner than about 100 ms after `aoahid_node_open`. | Android registers the HID device asynchronously; an earlier report is refused. | `android_macro_player/src/session.cpp` |
 | `aoahid_device_close` consumes the Device and its Nodes even when it returns `AOAHID_CLOSE_PENDING`. | The player drops its pointers after one call. | libaoahid's header contract for `aoahid_device_close`. |
-| After `AOAHID_ADB_PROXY_ERR_INTERFACE`, the calling thread's `aoahid_last_error()` is the failed `aoahid_channel_open`. | `aoahid_player/src/device.cpp` reads `transport_status` to tell a driver problem (-12, `LIBUSB_ERROR_NOT_SUPPORTED`) from an adb server holding the interface. | The proxy makes no libaoahid call after a failed open. |
-| A context destroy that timed out and kept ownership reports the field name `context.destroy`. | `aoahid_player/src/context.cpp` compares that string to decide whether to retry. | `libaoahid/src/api/c_api.cpp`. Renaming the string in libaoahid breaks the retry without a build error. |
-| The Linux HID parser limits the player passes are the ones in libaoahid's `docs/LIMITS.md`. | `aoahid_player/src/device.cpp` | libaoahid has no default for them. |
-| The media-key Usages, their semantics, and their expected Linux codes are parallel arrays in one order. | `aoahid_player/include/aoahid_player/spec_builder.hpp` and the CSV parser share `media_usages`. | A `static_assert` checks the lengths, not the order. |
+| After `AOAHID_ADB_PROXY_ERR_INTERFACE`, the calling thread's `aoahid_last_error()` is the failed `aoahid_channel_open`. | `android_macro_player/src/device.cpp` reads `transport_status` to tell a driver problem (-12, `LIBUSB_ERROR_NOT_SUPPORTED`) from an adb server holding the interface. | The proxy makes no libaoahid call after a failed open. |
+| A context destroy that timed out and kept ownership reports the field name `context.destroy`. | `android_macro_player/src/context.cpp` compares that string to decide whether to retry. | `libaoahid/src/api/c_api.cpp`. Renaming the string in libaoahid breaks the retry without a build error. |
+| The Linux HID parser limits the player passes are the ones in libaoahid's `docs/LIMITS.md`. | `android_macro_player/src/device.cpp` | libaoahid has no default for them. |
+| The media-key Usages, their semantics, and their expected Linux codes are parallel arrays in one order. | `android_macro_player/include/android_macro_player/spec_builder.hpp` and the CSV parser share `media_usages`. | A `static_assert` checks the lengths, not the order. |
 | An ADB packet is at most 1 MiB and its header is 24 bytes. | The proxy's buffers and Channel options. | AOSP `adb.h` (`MAX_PAYLOAD`). |
 
 ## Copies that must match
 
 | Copy | Original | Check |
 | --- | --- | --- |
-| `aoahid_player/third_party/aoahid_adb_proxy/` | `aoahid_adb_proxy/src/aoahid_adb_proxy.cpp` and `include/aoahid_adb_proxy.h` | `diff -r`. The version and commit are named in `aoahid_player/src/CMakeLists.txt`. |
-| `aoahid_player/udev/51-aoahid.rules` | `libaoahid/udev/51-aoahid.rules` | The rules are the same; the comments differ. |
+| `android_macro_player/third_party/aoahid_adb_proxy/` | `aoahid_adb_proxy/src/aoahid_adb_proxy.cpp` and `include/aoahid_adb_proxy.h` | `diff -r`. The version and commit are named in `android_macro_player/src/CMakeLists.txt`. |
+| `android_macro_player/udev/51-aoahid.rules` | `libaoahid/udev/51-aoahid.rules` | The rules are the same; the comments differ. |
 | Python, C#, and Rust struct definitions under `libaoahid/bindings/` | `libaoahid/include/aoahid.h` | `tools/check_bindings.py` and `tests/abi` in libaoahid's CI. |
 
 ## Version pins
 
 | Pin | Where | Meaning |
 | --- | --- | --- |
-| libaoahid minimum for the player | `aoahid_player/CMakeLists.txt` | The oldest libaoahid the source builds and runs against. The comment above it explains each raise. |
-| libaoahid release the player's binaries link | `aoahid_player/.github/workflows/ci.yml` and `aoahid_player/.github/workflows/release.yml` | A tag whose release assets CI downloads. It must already be published. |
+| libaoahid minimum for the player | `android_macro_player/CMakeLists.txt` | The oldest libaoahid the source builds and runs against. The comment above it explains each raise. |
+| libaoahid release the player's binaries link | `android_macro_player/.github/workflows/ci.yml` and `android_macro_player/.github/workflows/release.yml` | A tag whose release assets CI downloads. It must already be published. |
 | libaoahid minimum for the proxy | `aoahid_adb_proxy/CMakeLists.txt` | 1.0. |
 | libaoahid release the proxy's CI builds against | `aoahid_adb_proxy/.github/workflows/ci.yml` | The oldest supported release, on purpose. |
 | libaoahid source fallback for the proxy | `aoahid_adb_proxy/CMakeLists.txt` | A commit, used only when no installed package is found. |
@@ -127,7 +127,7 @@ one's release.
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
 
-3. **aoahid_player.** Copy the proxy's two files over the vendored ones and
+3. **android_macro_player.** Copy the proxy's two files over the vendored ones and
    update the comment that names their version and commit. Set `AOAHID_TAG`
    in both workflows to the libaoahid release. Raise the version in
    `CMakeLists.txt`, add the changelog section, and update the proxy version

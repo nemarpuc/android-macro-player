@@ -4,8 +4,8 @@
 // library.
 #include "doctest.h"
 
-#include "aoahid_player/spec_builder.hpp"
-#include "aoahid_player/uhid_setup.hpp"
+#include "android_macro_player/spec_builder.hpp"
+#include "android_macro_player/uhid_setup.hpp"
 
 #include "uhid_settings.hpp"
 
@@ -30,7 +30,7 @@ TEST_CASE("the default uhid settings are valid and name each HID") {
     CHECK(setup.device.agent_directory == "/data/local/tmp");
     CHECK(setup.device.maximum_report_bytes == 1024U);
     CHECK(setup.profiles[static_cast<size_t>(aoap::Profile::touch)].identity.name ==
-          "aoahid_player touch");
+          "android-macro-player touch");
     // BUS_USB: Android treats the device as external.
     CHECK(setup.profiles[0].identity.bus == 3U);
 }

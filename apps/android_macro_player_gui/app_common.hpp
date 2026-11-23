@@ -8,8 +8,8 @@
 #include "theme.hpp"
 #include "widgets.hpp"
 
-#include "aoahid_player/paths.hpp"
-#include "aoahid_player/spec_builder.hpp"
+#include "android_macro_player/paths.hpp"
+#include "android_macro_player/spec_builder.hpp"
 
 #include <imgui.h>
 

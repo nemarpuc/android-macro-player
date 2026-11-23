@@ -9,11 +9,11 @@
 #include "settings.hpp"
 #include "widgets.hpp"
 
-#include "aoahid_player/adb.hpp"
-#include "aoahid_player/event_script.hpp"
-#include "aoahid_player/player.hpp"
-#include "aoahid_player/recorder.hpp"
-#include "aoahid_player/spec_builder.hpp"
+#include "android_macro_player/adb.hpp"
+#include "android_macro_player/event_script.hpp"
+#include "android_macro_player/player.hpp"
+#include "android_macro_player/recorder.hpp"
+#include "android_macro_player/spec_builder.hpp"
 
 #include <atomic>
 #include <cstdint>

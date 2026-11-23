@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-#include "aoahid_player/adb.hpp"
+#include "android_macro_player/adb.hpp"
 
-#include "aoahid_player/process.hpp"
+#include "android_macro_player/process.hpp"
 
 #include <cerrno>
 #include <cstdint>

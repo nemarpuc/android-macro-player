@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "control_api.hpp"
 
-#include "aoahid_player/device.hpp"
-#include "aoahid_player/event_script.hpp"
-#include "aoahid_player/key_names.hpp"
-#include "aoahid_player/paths.hpp"
-#include "aoahid_player/spec_builder.hpp"
+#include "android_macro_player/device.hpp"
+#include "android_macro_player/event_script.hpp"
+#include "android_macro_player/key_names.hpp"
+#include "android_macro_player/paths.hpp"
+#include "android_macro_player/spec_builder.hpp"
 
 // cpp-httplib is vendored (see CMakeLists.txt's FetchContent block) purely
 // for its HTTP parsing; every optional backend (TLS, compression) is turned
@@ -375,7 +375,7 @@ void ControlApi::register_routes() {
 
     svr.Get("/", [](const Req&, Res& res) {
         res.set_content(
-            "aoahid_player control API. See README.md's \"Control API\" section for the "
+            "android-macro-player control API. See README.md's \"Control API\" section for the "
             "full route list. Parameters go in the query string; GET /status reports the "
             "state, every other route is a POST, and each answers with a small JSON object.\n",
             "text/plain");

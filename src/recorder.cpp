@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-#include "aoahid_player/recorder.hpp"
+#include "android_macro_player/recorder.hpp"
 
-#include "aoahid_player/adb.hpp"
-#include "aoahid_player/event_script.hpp"
-#include "aoahid_player/getevent_parser.hpp"
-#include "aoahid_player/paths.hpp"
-#include "aoahid_player/process.hpp"
-#include "aoahid_player/timing.hpp"
+#include "android_macro_player/adb.hpp"
+#include "android_macro_player/event_script.hpp"
+#include "android_macro_player/getevent_parser.hpp"
+#include "android_macro_player/paths.hpp"
+#include "android_macro_player/process.hpp"
+#include "android_macro_player/timing.hpp"
 
 #include <algorithm>
 #include <ctime>
@@ -160,7 +160,7 @@ bool Recorder::run(const RecordOptions& options) {
         note(Severity::error, "Cannot create " + options.output_path + ".");
         return false;
     }
-    output << "# recorded by aoahid-player from `adb shell getevent -lt`\n"
+    output << "# recorded by android-macro-player from `adb shell getevent -lt`\n"
               "# every row is lowercase, so the whole script repeats each loop\n";
 
     // An ADB Bridge (or any network serial) is only reachable once adb has

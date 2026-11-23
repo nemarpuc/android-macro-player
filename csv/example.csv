@@ -1,5 +1,5 @@
 @format 3
-# aoahid-player example script
+# android-macro-player example script
 # Rows outside a block run on every lap. A block chooses the laps its rows
 # run on: @lap 1, @lap 2..5, @lap 3.., @every 10, @every 3 from 1 to 20.
 # Keys can be written by name (k,A / k,Enter / k,LShift) or by usage (k,0x04).

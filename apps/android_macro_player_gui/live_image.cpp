@@ -3,7 +3,7 @@
 
 #include "widgets.hpp"
 
-#include "aoahid_player/paths.hpp"
+#include "android_macro_player/paths.hpp"
 
 #include <imgui_impl_opengl3_loader.h>
 

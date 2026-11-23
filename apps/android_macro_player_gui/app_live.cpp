@@ -10,7 +10,7 @@
 #include "keymap.hpp"
 #include "theme.hpp"
 
-#include "aoahid_player/timing.hpp"
+#include "android_macro_player/timing.hpp"
 
 #include <GLFW/glfw3.h>
 

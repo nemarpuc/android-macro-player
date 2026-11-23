@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include "aoahid_player/uhid_setup.hpp"
+#include "android_macro_player/uhid_setup.hpp"
 
 #include <iosfwd>
 #include <string>

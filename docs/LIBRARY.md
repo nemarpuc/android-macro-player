@@ -1,4 +1,4 @@
-# Using `aoahid_player_core` as a library
+# Using `android_macro_player_core` as a library
 
 The engine behind all three programs is a static library with no console
 I/O: status and errors reach the caller through an `EventSink`. The
@@ -9,11 +9,11 @@ cmake --install build --config Release --component development --prefix /path/to
 ```
 
 ```cmake
-find_package(aoahid_player_core CONFIG REQUIRED)
-target_link_libraries(your_target PRIVATE aoahid_player::aoahid_player_core)
+find_package(android_macro_player_core CONFIG REQUIRED)
+target_link_libraries(your_target PRIVATE android-macro-player::android_macro_player_core)
 ```
 
-The main headers in `include/aoahid_player/`:
+The main headers in `include/android_macro_player/`:
 
 - `session.hpp` — device discovery, connect and disconnect with one
   `ProfileSetup` per device and optional `AdbBridgeOptions` (the ADB Bridge,

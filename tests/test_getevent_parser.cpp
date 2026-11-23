@@ -7,7 +7,7 @@
 // getevent_parser.cpp -- no aoahid device or context needed.
 #include "doctest.h"
 
-#include "aoahid_player/getevent_parser.hpp"
+#include "android_macro_player/getevent_parser.hpp"
 
 #include <ostream>
 

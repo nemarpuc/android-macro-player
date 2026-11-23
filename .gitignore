@@ -9,12 +9,12 @@ dependencies/
 CMakeUserPresets.json
 
 # GUI settings written next to the program
-aoahid_player_gui.ini
+android_macro_player_gui.ini
 playlists/
 
 # Release archives made locally
-aoahid-player-*.tar.gz
-aoahid-player-*.zip
+android-macro-player-*.tar.gz
+android-macro-player-*.zip
 
 # IDE / editor / OS
 .vscode/

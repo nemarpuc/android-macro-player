@@ -15,8 +15,8 @@
 #endif
 
 // Generated at build time from Dear ImGui's bundled Roboto-Medium.ttf.
-extern const unsigned char aoahid_player_font_data[];
-extern const unsigned int aoahid_player_font_size;
+extern const unsigned char android_macro_player_font_data[];
+extern const unsigned int android_macro_player_font_size;
 
 namespace gui::theme {
 namespace {
@@ -440,8 +440,8 @@ void setup(const float dpi_scale) {
     config.FontDataOwnedByAtlas = false; // static data, never freed
     config.OversampleH = 2;
     std::snprintf(config.Name, sizeof config.Name, "Roboto Medium");
-    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(aoahid_player_font_data),
-                                   static_cast<int>(aoahid_player_font_size), font_body, &config);
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(android_macro_player_font_data),
+                                   static_cast<int>(android_macro_player_font_size), font_body, &config);
 
     // Merged into the same logical font as Roboto (which has no CJK
     // glyphs), so Japanese paths and filenames render instead of tofu

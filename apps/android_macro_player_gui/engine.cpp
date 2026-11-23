@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "engine.hpp"
 
-#include "aoahid_player/adb.hpp"
-#include "aoahid_player/input_state.hpp"
-#include "aoahid_player/timing.hpp"
+#include "android_macro_player/adb.hpp"
+#include "android_macro_player/input_state.hpp"
+#include "android_macro_player/timing.hpp"
 
 #include <algorithm>
 #include <chrono>

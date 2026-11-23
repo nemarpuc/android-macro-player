@@ -199,7 +199,7 @@ jobs:
           fi
           "$out/aoa_touch$exe" --help > /dev/null
           "$out/aoa_record$exe" --help > /dev/null
-          test -f "$out/aoahid_player_gui$exe"
+          test -f "$out/android_macro_player_gui$exe"
           test -f "$out/csv/example.csv"
           # A malformed script must be rejected with a file:line diagnostic
           # before any USB work.
@@ -212,11 +212,11 @@ jobs:
           if [ "${{ matrix.platform }}" = "linux" ]; then
             # The GUI must start and keep running; 124 means timeout stopped it.
             set +e
-            timeout 5 xvfb-run -a "$out/aoahid_player_gui"
+            timeout 5 xvfb-run -a "$out/android_macro_player_gui"
             status=$?
             set -e
             if [ "$status" -ne 124 ]; then
-              echo "::error::aoahid_player_gui exited early with status $status"
+              echo "::error::android_macro_player_gui exited early with status $status"
               exit 1
             fi
           fi

@@ -3,8 +3,8 @@
 // contact slots, and that both libraries accept the descriptor.
 #include "doctest.h"
 
-#include "aoahid_player/raw_touch.hpp"
-#include "aoahid_player/spec_builder.hpp"
+#include "android_macro_player/raw_touch.hpp"
+#include "android_macro_player/spec_builder.hpp"
 
 #include <algorithm>
 #include <array>
