@@ -147,8 +147,10 @@ AOAP_DEFINE_API(AdbApi, adbhid, ADBHID, Link::adb);
 #undef AOAP_DEFINE_API
 
 // The shared result type: libadbhid's results keep libaoahid's numbers where
-// both have one (libadbhid's header says so), and its own codes continue after
-// libaoahid's last one. Every result is therefore carried as aoahid_result.
+// both have one (libadbhid's header says so). Its own codes are 17 and later,
+// after libaoahid's last one, and ERR_PROTOCOL, whose number (4) libaoahid uses
+// for NOT_AOA: only the adb link's functions read it. Every result is therefore
+// carried as aoahid_result.
 static_assert(static_cast<int>(ADBHID_OK) == static_cast<int>(AOAHID_OK));
 static_assert(static_cast<int>(ADBHID_ERR_PARAM) == static_cast<int>(AOAHID_ERR_PARAM));
 static_assert(static_cast<int>(ADBHID_ERR_UNSET_FIELD) == static_cast<int>(AOAHID_ERR_UNSET_FIELD));

@@ -19,16 +19,16 @@
 namespace aoap {
 
 // What a control rule matches and does; the numbers are libadbhid's
-// (adbhid_control_direction, adbhid_control_action, adbhid_control_late_action).
+// (adbhid_control_direction, adbhid_control_rule_action, adbhid_control_action).
 namespace uhid_rule {
 inline constexpr uint32_t get_report = 1U;
 inline constexpr uint32_t set_report = 2U;
 inline constexpr uint32_t answer = 1U;  // GET_REPORT: reply with `bytes`
-inline constexpr uint32_t accept = 2U;  // SET_REPORT: reply with success, pass the data on
-inline constexpr uint32_t ask = 3U;     // hold the request for the program
-inline constexpr uint32_t stall = 4U;   // reply with an error
-inline constexpr uint32_t late_stall = 1U;
-inline constexpr uint32_t late_drop = 2U;
+inline constexpr uint32_t accept = 3U;  // SET_REPORT: reply with success, pass the data on
+inline constexpr uint32_t ask = 4U;     // hold the request for the program
+inline constexpr uint32_t stall = 5U;   // reply with an error
+inline constexpr uint32_t late_stall = 3U;
+inline constexpr uint32_t late_drop = 4U;
 inline constexpr uint32_t report_feature = 0U; // enum uhid_report_type
 inline constexpr uint32_t report_output = 1U;
 inline constexpr uint32_t report_input = 2U;

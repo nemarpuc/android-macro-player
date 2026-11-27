@@ -28,9 +28,9 @@ env:
   # tagged android-macro-player build stays reproducible; "latest" would silently
   # change what the released binaries link against.
   AOAHID_REPOSITORY: nemarpuc/libaoahid
-  AOAHID_TAG: v0.2.3
+  AOAHID_TAG: v0.2.5
   ADBHID_REPOSITORY: nemarpuc/libadbhid
-  ADBHID_TAG: v0.1.1
+  ADBHID_TAG: v0.1.2
 
 jobs:
   build:

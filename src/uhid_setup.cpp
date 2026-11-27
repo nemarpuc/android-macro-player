@@ -12,8 +12,8 @@ static_assert(uhid_rule::answer == ADBHID_CONTROL_ANSWER);
 static_assert(uhid_rule::accept == ADBHID_CONTROL_ACCEPT);
 static_assert(uhid_rule::ask == ADBHID_CONTROL_ASK);
 static_assert(uhid_rule::stall == ADBHID_CONTROL_STALL);
-static_assert(uhid_rule::late_stall == ADBHID_LATE_STALL);
-static_assert(uhid_rule::late_drop == ADBHID_LATE_DROP);
+static_assert(uhid_rule::late_stall == ADBHID_CONTROL_ACTION_STALL);
+static_assert(uhid_rule::late_drop == ADBHID_CONTROL_ACTION_DROP);
 static_assert(uhid_rule::report_feature == ADBHID_REPORT_TYPE_FEATURE);
 static_assert(uhid_rule::report_output == ADBHID_REPORT_TYPE_OUTPUT);
 static_assert(uhid_rule::report_input == ADBHID_REPORT_TYPE_INPUT);
@@ -45,7 +45,8 @@ std::string rule_problem(const UhidRule& rule, const size_t number) {
     const std::string at = "Rule " + std::to_string(number + 1) + ": ";
     if (rule.direction != uhid_rule::get_report && rule.direction != uhid_rule::set_report)
         return at + "choose GET_REPORT or SET_REPORT.";
-    if (rule.action < uhid_rule::answer || rule.action > uhid_rule::stall)
+    if (rule.action != uhid_rule::answer && rule.action != uhid_rule::accept &&
+        rule.action != uhid_rule::ask && rule.action != uhid_rule::stall)
         return at + "choose what the rule does.";
     if (rule.match_report_type && rule.report_type > uhid_rule::report_input)
         return at + "the report type is Feature (0), Output (1) or Input (2).";

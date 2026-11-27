@@ -2,6 +2,12 @@
 
 All notable changes to android-macro-player are recorded here.
 
+## [0.1.4] - 2026-11-27
+
+- Needs libadbhid 0.1.2 (`find_package(adbhid 0.1.2)`), whose control rules changed their names and numbers. Saved uhid rules are stored by name and load as before.
+- The CI and release workflows fetch libaoahid v0.2.5 and libadbhid v0.1.2. Both report a phone that is already gone as such when a HID is registered, and libadbhid no longer ends the process on a failed allocation.
+- **Not run against a phone.**
+
 ## [0.1.3] - 2026-11-23
 
 - The project is now called android-macro-player: the repository, the CMake package and targets, the release archives (`android-macro-player-*`), the folder of the sources and the settings file (`android_macro_player_gui.ini`).

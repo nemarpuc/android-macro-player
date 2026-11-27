@@ -78,19 +78,20 @@ typename Api::node_placement make_node_placement(const Profile profile, const Pr
         rules.reserve(uhid.rules.size());
         for (const UhidRule& rule : uhid.rules) {
             adbhid_control_rule converted{};
-            converted.direction = rule.direction;
+            converted.direction = static_cast<adbhid_control_direction>(rule.direction);
             converted.match_report_type = rule.match_report_type ? 1U : 0U;
-            converted.report_type = rule.match_report_type ? rule.report_type : 0U;
+            converted.report_type = static_cast<adbhid_report_type>(
+                rule.match_report_type ? rule.report_type : 0U);
             converted.match_report_id = rule.match_report_id ? 1U : 0U;
             converted.report_id = rule.match_report_id ? rule.report_id : 0U;
-            converted.action = rule.action;
+            converted.action = static_cast<adbhid_control_rule_action>(rule.action);
             converted.timeout_ms = rule.timeout_ms;
-            converted.when_late = rule.when_late;
-            converted.bytes = rule.bytes.empty() ? nullptr : rule.bytes.data();
-            converted.length = static_cast<uint32_t>(rule.bytes.size());
+            converted.when_late = static_cast<adbhid_control_action>(rule.when_late);
+            converted.data = rule.bytes.empty() ? nullptr : rule.bytes.data();
+            converted.length = rule.bytes.size();
             rules.push_back(converted);
         }
-        placement.rule_count = static_cast<uint32_t>(rules.size());
+        placement.rule_count = rules.size();
         placement.rules = rules.empty() ? nullptr : rules.data();
     }
     return placement;

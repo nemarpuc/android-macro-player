@@ -5,7 +5,7 @@
 - CMake 3.21+ and a C++20 compiler (GCC or Clang on Linux, MSVC on Windows)
 - [libaoahid](https://github.com/nemarpuc/libaoahid) 0.2.x
   (see below)
-- [libadbhid](https://github.com/nemarpuc/libadbhid) 0.1.1 or later, built with
+- [libadbhid](https://github.com/nemarpuc/libadbhid) 0.1.2 or later, built with
   the agents for the phone's CPUs embedded (its releases have them; from source
   the workspace's `make libadbhid` builds them with the Android NDK)
 - For the GUI on Linux, the X11 and Wayland development headers GLFW builds
