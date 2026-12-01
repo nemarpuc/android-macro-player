@@ -2,6 +2,10 @@
 
 All notable changes to android-macro-player are recorded here.
 
+## [Unreleased]
+
+- Docs: the README's licence list, download layout and intro, BUILDING, ARCHITECTURE and CROSS_REPO now cover libadbhid; CROSS_REPO uses the repository's current name and libaoahid's current file paths, and ARCHITECTURE names libaoahid 0.2 instead of 1.x.
+
 ## [0.1.4] - 2026-11-27
 
 - Needs libadbhid 0.1.2 (`find_package(adbhid 0.1.2)`), whose control rules changed their names and numbers. Saved uhid rules are stored by name and load as before.

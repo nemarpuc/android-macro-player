@@ -15,22 +15,24 @@ apps/aoa_record          records `adb shell getevent` into a script
         │
 src/ + include/android_macro_player/    android_macro_player_core (static library, namespace aoap)
         │
-libaoahid 1.x (HID over AOA 2.0)  +  aoahid_adb_proxy (vendored, the ADB Bridge)
+libaoahid 0.2 (HID over AOA 2.0)  +  aoahid_adb_proxy (vendored, the ADB Bridge)
+libadbhid 0.1 (uhid devices through the adb server and an agent on the phone)
 ```
 
 The core has no console I/O. It reports through `EventSink`
 (`include/android_macro_player/events.hpp`); each front end decides what
-to show. `aoa_record` links the core but never calls libaoahid, which is why
+to show. `aoa_record` links the core but never calls libaoahid or libadbhid, which is why
 `event_script.hpp` does not include `aoahid.h`.
 
 ## Core objects
 
 | Object | File | Role |
 | --- | --- | --- |
-| `Context` | `src/context.cpp` | Owns the libaoahid Context, always in internal-thread mode with logging off. |
-| `Session` | `src/session.cpp` | Owns the Context, the discovery snapshot, and the `DeviceGroup`. |
+| `Context` | `src/context.cpp` | Owns the libaoahid Context, always in internal-thread mode with logging off; `AdbContext` is the same for libadbhid. |
+| `Session` | `src/session.cpp` | Owns both Contexts, the discovery snapshots of each link, and the `DeviceGroup`. |
 | `build_spec` | `include/android_macro_player/spec_builder.hpp` | Builds the immutable Spec of one profile from a device's `ProfileSetup`. It is built when a Node is opened and released right after; the Node keeps its own reference. |
-| `Device` | `src/device.cpp` | One phone: its libaoahid Device, one Node per profile, and an optional ADB Bridge. |
+| `Device` | `src/device.cpp` | One phone, reached by libaoahid or libadbhid (`Link`): its Device, one Node per profile, and, for libaoahid, an optional ADB Bridge. One template (`BasicDevice<Api>`) serves both libraries. |
+| `UhidSetup` | `include/android_macro_player/uhid_setup.hpp` | What libadbhid lets a caller choose per device: the agent folder, waits, limits, and each HID's uhid identity and control rules. |
 | `DeviceGroup` | `src/device_group.cpp` | Holds each device with its own setup and Nodes, applies one event to every device that has a Node for it, and submits the dirty profiles. |
 | `EventScript`, `LapWalk` | `src/event_script.cpp` | The parsed CSV, its rows grouped by the laps they run on, and the walk over one lap's rows. |
 | `Player` | `src/player.cpp` | Runs a script on the calling thread against a `DeviceGroup`. |
@@ -206,9 +208,11 @@ Every adb call goes through `src/adb.cpp`
 and `run_command`, as an argument vector. No shell is involved on the host.
 `adb shell` arguments are interpreted by the phone's shell.
 
-The adb server and this program compete for the phone's ADB interface. The
-GUI stops the server when it refreshes the device list and after it
-disconnects, and the bridge start retries once after stopping it. The reasons
+The adb server and this program compete for the phone's ADB interface. With
+the UHID tab's *adb link* off, the GUI stops the server when it refreshes the
+device list and after it disconnects; with it on, the server is left running,
+since libadbhid reaches the phone through it. The bridge start retries once
+after stopping it. The reasons
 are in the vendored proxy's upstream `docs/USAGE.md`.
 
 ## GUI threads
@@ -308,6 +312,7 @@ its own here. The rules the code follows:
 | stb_image | vendored | `third_party/stb/`. |
 | doctest | vendored | `tests/third_party/`. |
 | aoahid_adb_proxy | vendored | `third_party/aoahid_adb_proxy/`, compiled into the core. |
+| libaoahid, libadbhid | 0.2.3+, 0.1.2+ | Installed packages (`find_package`), linked as shared libraries. |
 
 The versions are set in `apps/android_macro_player_gui/CMakeLists.txt`
 and the lines after it.

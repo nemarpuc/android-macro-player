@@ -246,7 +246,7 @@ jobs:
           stage="$PWD/stage/$name"
           rm -rf "$stage"
           # The runtime component is exactly the archive: every program next
-          # to csv/, the libaoahid and libusb runtimes, the MSVC runtime on
+          # to csv/, the libaoahid, libadbhid and libusb runtimes, the MSVC runtime on
           # Windows, README/LICENSE, and third-party notices.
           cmake --install build/${{ matrix.preset }} --config Release --component runtime \
             --prefix "$stage"

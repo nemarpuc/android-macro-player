@@ -28,11 +28,11 @@
 ## Build
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/libaoahid
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="/path/to/libaoahid;/path/to/libadbhid"
 cmake --build build --config Release
 ```
 
-On Linux, `make AOAHID_PREFIX=/path/to/libaoahid` does the same first
+On Linux, `make AOAHID_PREFIX=/path/to/prefix` (one prefix holding both libraries) does the same first
 configure and build in one step (`make` alone once configured); `make test`
 and `make run` build first, then run the unit tests or launch the GUI.
 `make help` lists every target. It is a thin wrapper around the commands
@@ -42,7 +42,7 @@ Studio generator there (`windows-release`, or `windows-arm64-release` for
 ARM64, in `CMakePresets.json`).
 
 Every program lands in `build/out/<config>/`, next to a copy of `csv/` (and,
-on Windows, the libaoahid DLLs), so it runs straight from there. To lay out
+on Windows, the libaoahid and libadbhid DLLs), so it runs straight from there. To lay out
 the same folder the release archive contains:
 
 ```sh
@@ -50,10 +50,10 @@ cmake --install build --config Release --component runtime --prefix android-macr
 ```
 
 Options: `ANDROID_MACRO_PLAYER_BUILD_GUI` (default `ON`) and
-`ANDROID_MACRO_PLAYER_BUNDLE_RUNTIME` (default `ON`: install libaoahid, libusb and,
+`ANDROID_MACRO_PLAYER_BUNDLE_RUNTIME` (default `ON`: install libaoahid, libadbhid, libusb and,
 with MSVC, the C++ runtime next to the programs).
 
-## Getting libaoahid
+## Getting libaoahid and libadbhid
 
 `find_package(aoahid CONFIG REQUIRED)` fails immediately if CMake cannot
 find libaoahid. It is not packaged by distributions or vcpkg/conan, so get it
@@ -87,6 +87,10 @@ libaoahid requires libusb 1.0.30 or newer (`LIBUSB_API_VERSION >=
 so building from source there also means building libusb 1.0.30 first and
 pointing `PKG_CONFIG_PATH` at it. The prebuilt archives already bundle a
 matching libusb runtime.
+
+libadbhid is found the same way (`find_package(adbhid)`): take the archive
+from [libadbhid's releases](https://github.com/nemarpuc/libadbhid/releases),
+which has the agents embedded, and add its folder to `CMAKE_PREFIX_PATH`.
 
 ## Testing
 

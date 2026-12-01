@@ -4,7 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Plays scripted touch, mouse, keyboard, gamepad, pen, and digitizer input to Android
-devices over USB with AOA 2.0 HID, and records real touches and key presses
+devices over USB with AOA 2.0 HID, or as uhid devices through the adb server,
+and records real touches and key presses
 into the same script format with `adb`. Linux and Windows, x86_64 and ARM64,
 C++20.
 
@@ -42,7 +43,7 @@ archive per platform and CPU (`linux-x86_64`, `linux-aarch64`,
 ```
 android-macro-player-<version>-<platform>-<cpu>/
   android_macro_player_gui[.exe]   aoa_touch[.exe]   aoa_record[.exe]
-  libaoahid + libusb runtime (.so / .dll)
+  libaoahid, libadbhid + libusb runtime (.so / .dll)
   MSVC runtime DLLs (Windows only)
   csv/            scripts; recordings are saved here
   docs/           the documentation the README links to
@@ -86,15 +87,15 @@ one phone instead, for systems without logind.
 
 | Document | What it covers |
 |---|---|
-| [docs/GUI.md](docs/GUI.md) | The desktop app: devices, live control, playing, recording, the ADB tab, settings |
+| [docs/GUI.md](docs/GUI.md) | The desktop app: devices, live control, playing, recording, the ADB and UHID tabs, settings |
 | [docs/CLI.md](docs/CLI.md) | `aoa_touch` (player) and `aoa_record` (recorder) |
 | [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) | The script format: rows, laps, directives, coordinates, key names |
 | [docs/CONTROL_API.md](docs/CONTROL_API.md) | The local HTTP API for driving the phone from another program |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Driver problems (Samsung on Windows) and known limitations |
-| [docs/BUILDING.md](docs/BUILDING.md) | Building from source, getting libaoahid, testing |
+| [docs/BUILDING.md](docs/BUILDING.md) | Building from source, getting libaoahid and libadbhid, testing |
 | [docs/LIBRARY.md](docs/LIBRARY.md) | Using `android_macro_player_core` in your own program |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | For contributors: the core, the GUI's threads, how time is kept |
-| [docs/CROSS_REPO.md](docs/CROSS_REPO.md) | For contributors: the boundaries to libaoahid and aoahid_adb_proxy, version pins, release order |
+| [docs/CROSS_REPO.md](docs/CROSS_REPO.md) | For contributors: the boundaries to libaoahid, libadbhid and aoahid_adb_proxy, version pins, release order |
 
 ## License
 
@@ -104,6 +105,8 @@ its own licence in `third-party/`:
 - [libaoahid](https://github.com/nemarpuc/libaoahid) (MIT) and libusb-1.0
   (LGPL-2.1-or-later, dynamically linked, with its licence and corresponding
   source), as shipped by libaoahid, under `third-party/libaoahid/`
+- [libadbhid](https://github.com/nemarpuc/libadbhid) (MIT), with the agent it
+  puts on the phone embedded, under `third-party/libadbhid/`
 - [Dear ImGui](https://github.com/ocornut/imgui) (MIT) and
   [GLFW](https://www.glfw.org/) (zlib), linked into the GUI
 - [cpp-httplib](https://github.com/yhirose/cpp-httplib) (MIT), header-only,
